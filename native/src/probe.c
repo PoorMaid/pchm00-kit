@@ -320,7 +320,19 @@ struct binder_version {
     int32_t protocol_version;
 };
 
+struct binder_write_read {
+    int64_t write_size;
+    int64_t write_consumed;
+    uint64_t write_buffer;
+    int64_t read_size;
+    int64_t read_consumed;
+    uint64_t read_buffer;
+};
+
 #define BINDER_VERSION_CODE 0xC0046209
+#define BINDER_WRITE_READ_CODE 0xC0306201
+#define BC_ENTER_LOOPER 12
+#define BC_EXIT_LOOPER 13
 
 int cmd_binder(int argc, char **argv) {
     out_printf("binder probe\n");
@@ -338,13 +350,45 @@ int cmd_binder(int argc, char **argv) {
     } else {
         out_printf("BINDER_VERSION failed: %s\n", strerror(errno));
     }
-    unsigned char *m = (unsigned char *)mmap(NULL, 4096, PROT_READ, MAP_PRIVATE, fd, 0);
-    if (m == MAP_FAILED) {
+    size_t msz = 128 * 1024;
+    unsigned char *map = (unsigned char *)mmap(NULL, msz, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (map == MAP_FAILED) {
         out_printf("mmap binder failed: %s\n", strerror(errno));
-    } else {
-        out_printf("mmap binder ok\n");
-        munmap(m, 4096);
+        close(fd);
+        return 0;
     }
+    out_printf("mmap binder ok size=%zu\n", msz);
+
+    struct binder_write_read bwr;
+    memset(&bwr, 0, sizeof(bwr));
+    errno = 0;
+    int r0 = ioctl(fd, BINDER_WRITE_READ_CODE, &bwr);
+    out_printf("BWR empty ret=%d errno=%s\n", r0, r0 < 0 ? strerror(errno) : "none");
+
+    int32_t wb[2];
+    wb[0] = BC_ENTER_LOOPER;
+    memset(&bwr, 0, sizeof(bwr));
+    bwr.write_size = 4;
+    bwr.write_buffer = (uint64_t)(uintptr_t)wb;
+    bwr.read_size = (int64_t)msz;
+    bwr.read_buffer = (uint64_t)(uintptr_t)map;
+    errno = 0;
+    int r1 = ioctl(fd, BINDER_WRITE_READ_CODE, &bwr);
+    out_printf("BWR enter_looper ret=%d errno=%s write_consumed=%lld read_consumed=%lld\n",
+               r1, r1 < 0 ? strerror(errno) : "none",
+               (long long)bwr.write_consumed, (long long)bwr.read_consumed);
+
+    wb[0] = BC_EXIT_LOOPER;
+    memset(&bwr, 0, sizeof(bwr));
+    bwr.write_size = 4;
+    bwr.write_buffer = (uint64_t)(uintptr_t)wb;
+    bwr.read_size = 0;
+    bwr.read_buffer = 0;
+    errno = 0;
+    int r2 = ioctl(fd, BINDER_WRITE_READ_CODE, &bwr);
+    out_printf("BWR exit_looper ret=%d errno=%s\n", r2, r2 < 0 ? strerror(errno) : "none");
+
+    munmap(map, msz);
     close(fd);
     return 0;
 }
