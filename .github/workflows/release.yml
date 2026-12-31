@@ -36,8 +36,8 @@ jobs:
             V="${GITHUB_REF_NAME#v}"
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          echo "code=$(date -u +%Y%m%d%H)" >> "$GITHUB_OUTPUT"
-          echo "resolved $V"
+          echo "code=$(cat ci/vcode.txt)" >> "$GITHUB_OUTPUT"
+          echo "resolved $V code=$(cat ci/vcode.txt)"
 
       - name: build apk
         env:

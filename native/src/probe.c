@@ -19,6 +19,36 @@ static void dump_file(const char *path) {
     out_printf("%-34s %s\n", path, buf);
 }
 
+static void dump_key(const char *path, const char *key) {
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        out_printf("%-34s <open: %s>\n", key, strerror(errno));
+        return;
+    }
+    char buf[8192];
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) {
+        out_printf("%-34s <read: %s>\n", key, strerror(errno));
+        return;
+    }
+    buf[n] = 0;
+    size_t kl = strlen(key);
+    char *p = buf;
+    while (p && *p) {
+        char *nl = strchr(p, '\n');
+        if (nl) *nl = 0;
+        if (strncmp(p, key, kl) == 0 && p[kl] == ':') {
+            char *v = p + kl + 1;
+            while (*v == ' ' || *v == '\t') v++;
+            out_printf("%-34s %s\n", key, v);
+            return;
+        }
+        p = nl ? nl + 1 : NULL;
+    }
+    out_printf("%-34s <not found>\n", key);
+}
+
 static void node_state(const char *path) {
     struct stat st;
     if (stat(path, &st) != 0) {
@@ -27,6 +57,23 @@ static void node_state(const char *path) {
     }
     out_printf("%-34s mode=%04o uid=%u gid=%u\n", path,
                (unsigned)(st.st_mode & 07777), (unsigned)st.st_uid, (unsigned)st.st_gid);
+}
+
+static void open_state(const char *path) {
+    int fd = open(path, O_RDWR);
+    if (fd >= 0) {
+        out_printf("%-34s rw-ok\n", path);
+        close(fd);
+        return;
+    }
+    int rw = errno;
+    fd = open(path, O_RDONLY);
+    if (fd >= 0) {
+        out_printf("%-34s ro-ok rw-denied(%s)\n", path, strerror(rw));
+        close(fd);
+        return;
+    }
+    out_printf("%-34s denied rw=%s ro=%s\n", path, strerror(rw), strerror(errno));
 }
 
 static int check_scm_rights(void) {
@@ -93,5 +140,15 @@ int cmd_probe(int argc, char **argv) {
     node_state("/dev/kgsl-3d0");
     node_state("/dev/hidraw0");
     check_scm_rights();
+    out_printf("--- capability and kallsyms ---\n");
+    dump_key("/proc/self/status", "CapEff");
+    dump_key("/proc/self/status", "CapPrm");
+    dump_file("/proc/kallsyms");
+    dump_file("/proc/net/unix");
+    out_printf("--- device open ---\n");
+    open_state("/dev/kgsl-3d0");
+    open_state("/dev/binder");
+    open_state("/dev/ashmem");
+    open_state("/dev/tun");
     return 0;
 }

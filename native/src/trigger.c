@@ -5,6 +5,9 @@
 struct pump_ctx {
     volatile int stop;
     volatile long sent;
+    volatile long eagain;
+    volatile long eperm;
+    volatile long other;
 };
 
 static int send_fd(int s, int fd) {
@@ -56,6 +59,10 @@ static void *pump(void *arg) {
         if (socketpair(AF_UNIX, SOCK_DGRAM, 0, sv) != 0) break;
         for (int i = 0; i < 32; i++) {
             if (send_fd(sv[0], fd) < 0) {
+                int e = errno;
+                if (e == EAGAIN || e == EWOULDBLOCK) c->eagain++;
+                else if (e == EPERM || e == EACCES) c->eperm++;
+                else c->other++;
                 drain_one(sv[1]);
                 break;
             }
@@ -85,30 +92,39 @@ int cmd_trigger(int argc, char **argv) {
     for (int i = 0; i < nthreads; i++) {
         ctx[i].stop = 0;
         ctx[i].sent = 0;
+        ctx[i].eagain = 0;
+        ctx[i].eperm = 0;
+        ctx[i].other = 0;
         pthread_create(&th[i], NULL, pump, &ctx[i]);
     }
 
     long gc_calls = 0;
+    long fails = 0;
     for (long r = 0; r < rounds; r++) {
         int t[2];
         if (socketpair(AF_UNIX, SOCK_DGRAM, 0, t) == 0) {
             close(t[0]);
             close(t[1]);
             gc_calls++;
+        } else {
+            fails++;
         }
         if ((r + 1) % 2000 == 0) {
-            out_printf("round=%ld gc_close=%ld\n", r + 1, gc_calls);
+            out_printf("round=%ld gc_close=%ld pair_fail=%ld\n", r + 1, gc_calls, fails);
         }
     }
 
     for (int i = 0; i < nthreads; i++) ctx[i].stop = 1;
-    long total = 0;
+    long total = 0, eagain = 0, eperm = 0, other = 0;
     for (int i = 0; i < nthreads; i++) {
         pthread_join(th[i], NULL);
         total += ctx[i].sent;
+        eagain += ctx[i].eagain;
+        eperm += ctx[i].eperm;
+        other += ctx[i].other;
     }
 
-    out_printf("trigger done rounds=%ld gc_close=%ld inflight_sent=%ld alive\n",
-               rounds, gc_calls, total);
+    out_printf("trigger done rounds=%ld gc_close=%ld pair_fail=%ld inflight_sent=%ld eagain=%ld eperm=%ld other=%ld alive\n",
+               rounds, gc_calls, fails, total, eagain, eperm, other);
     return 0;
 }

@@ -9,7 +9,8 @@
 | 版本 | 内容 |
 |---|---|
 | v0.1.0 | 环境探测 + 第一版触发尝试（已验证 pump 逻辑错误，作废） |
-| v0.1.1 | 触发重写：inflight 泵 + GC close 风暴；探测补充节点与限制项 |
+| v0.1.1 | 触发重写：inflight 泵 + GC close 风暴；真机 inflight_sent=206880 通过 |
+| v0.1.2 | 版本号改为单调递增（ci/vcode.txt）；探测补 CapEff / kallsyms / /proc/net/unix / 设备 open 权限；触发补 errno 分类统计 |
 
 ## 结构
 

@@ -21,7 +21,9 @@ mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/lib/arm64-v8a"
     --auto-add-overlay \
     --java "$OUT/gen" \
     --min-sdk-version 28 \
-    --target-sdk-version 28
+    --target-sdk-version 28 \
+    --version-code "$(cat "$ROOT/ci/vcode.txt")" \
+    --version-name "${VERSION:-0.1.2}"
 
 "$JDK/bin/javac" -source 8 -target 8 -encoding UTF-8 \
     -bootclasspath "$PLAT/android.jar" \
