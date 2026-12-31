@@ -14,6 +14,38 @@ Java_com_tyxy_pchm00kit_MainActivity_nativeProbe(JNIEnv *env, jobject thiz) {
 }
 
 JNIEXPORT jstring JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeScan(JNIEnv *env, jobject thiz) {
+    out_init(0);
+    char *argv[] = { "scan", NULL };
+    cmd_scan(1, argv);
+    return out_to_java(env);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeMatrix(JNIEnv *env, jobject thiz) {
+    out_init(0);
+    char *argv[] = { "matrix", NULL };
+    cmd_matrix(1, argv);
+    return out_to_java(env);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeBinder(JNIEnv *env, jobject thiz) {
+    out_init(0);
+    char *argv[] = { "binder", NULL };
+    cmd_binder(1, argv);
+    return out_to_java(env);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeKgsl(JNIEnv *env, jobject thiz) {
+    out_init(0);
+    char *argv[] = { "kgsl", NULL };
+    cmd_kgsl(1, argv);
+    return out_to_java(env);
+}
+
+JNIEXPORT jstring JNICALL
 Java_com_tyxy_pchm00kit_MainActivity_nativeTrigger(JNIEnv *env, jobject thiz, jint rounds, jint pump, jint conn) {
     out_init(0);
     char rs[24];

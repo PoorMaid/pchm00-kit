@@ -14,6 +14,9 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <sched.h>
+#include <dirent.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -27,5 +30,9 @@ const char *out_take(void);
 
 int cmd_probe(int argc, char **argv);
 int cmd_trigger(int argc, char **argv);
+int cmd_scan(int argc, char **argv);
+int cmd_matrix(int argc, char **argv);
+int cmd_binder(int argc, char **argv);
+int cmd_kgsl(int argc, char **argv);
 
 #endif

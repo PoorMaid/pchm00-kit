@@ -12,6 +12,7 @@
 | v0.1.1 | 触发重写：inflight 泵 + GC close 风暴；真机 inflight_sent=206880 通过 |
 | v0.1.2 | 版本号改为单调递增（ci/vcode.txt）；探测补 CapEff / kallsyms / /proc/net/unix / 设备 open 权限；触发补 errno 分类统计 |
 | v0.2.0 | 触发加入 connect 竞态线程（抽象 unix socket 反复 bind/listen/connect）；按轮采样 /proc/net/unix 计数；界面记忆"上次是否异常终止"；探测补 kgsl sysfs 面 |
+| v0.3.0 | 改为分面诊断台：①全量环境 ②/dev 节点扫描 ③路径访问矩阵 ④binder 面 ⑤kgsl 面 ⑥触发 ⑦一键全跑，一次采集全部证据 |
 
 ## 结构
 

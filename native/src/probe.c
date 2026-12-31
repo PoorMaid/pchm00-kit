@@ -2,7 +2,7 @@
 
 static void dump_file(const char *path) {
     char buf[512];
-    int fd = open(path, O_RDONLY);
+    int fd = open(path, O_RDONLY | O_NONBLOCK);
     if (fd < 0) {
         out_printf("%-34s <open: %s>\n", path, strerror(errno));
         return;
@@ -20,7 +20,7 @@ static void dump_file(const char *path) {
 }
 
 static void dump_key(const char *path, const char *key) {
-    int fd = open(path, O_RDONLY);
+    int fd = open(path, O_RDONLY | O_NONBLOCK);
     if (fd < 0) {
         out_printf("%-34s <open: %s>\n", key, strerror(errno));
         return;
@@ -60,14 +60,14 @@ static void node_state(const char *path) {
 }
 
 static void open_state(const char *path) {
-    int fd = open(path, O_RDWR);
+    int fd = open(path, O_RDWR | O_NONBLOCK);
     if (fd >= 0) {
         out_printf("%-34s rw-ok\n", path);
         close(fd);
         return;
     }
     int rw = errno;
-    fd = open(path, O_RDONLY);
+    fd = open(path, O_RDONLY | O_NONBLOCK);
     if (fd >= 0) {
         out_printf("%-34s ro-ok rw-denied(%s)\n", path, strerror(rw));
         close(fd);
@@ -143,6 +143,8 @@ int cmd_probe(int argc, char **argv) {
     out_printf("--- capability and kallsyms ---\n");
     dump_key("/proc/self/status", "CapEff");
     dump_key("/proc/self/status", "CapPrm");
+    dump_key("/proc/self/status", "Seccomp");
+    dump_key("/proc/self/status", "NoNewPrivs");
     dump_file("/proc/kallsyms");
     dump_file("/proc/net/unix");
     out_printf("--- device open ---\n");
@@ -158,5 +160,240 @@ int cmd_probe(int argc, char **argv) {
     dump_file("/sys/class/kgsl/kgsl-3d0/device/driver/module/version");
     dump_file("/sys/class/kgsl/kgsl-3d0/pwrscale/trustzone/gpu_freq_table");
     dump_file("/sys/fs/selinux/enforce");
+    out_printf("--- kernel text surfaces ---\n");
+    dump_file("/proc/version");
+    dump_file("/proc/cmdline");
+    dump_file("/proc/modules");
+    dump_file("/proc/config.gz");
+    dump_file("/proc/slabinfo");
+    dump_file("/proc/timer_list");
+    dump_file("/proc/sched_debug");
+    dump_file("/proc/iomem");
+    dump_file("/proc/kmsg");
+    return 0;
+}
+
+static void scan_nodes(const char *dir) {
+    DIR *d = opendir(dir);
+    if (!d) {
+        out_printf("opendir %s failed: %s\n", dir, strerror(errno));
+        return;
+    }
+    out_printf("%-24s %-5s %-5s %-5s %-5s %s\n", "node", "type", "mode", "uid", "gid", "open");
+    struct dirent *e;
+    int total = 0;
+    int rw = 0;
+    int ro = 0;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.') continue;
+        char p[512];
+        snprintf(p, sizeof(p), "%s/%s", dir, e->d_name);
+        struct stat st;
+        if (lstat(p, &st) != 0) continue;
+        if (!S_ISCHR(st.st_mode) && !S_ISBLK(st.st_mode)) continue;
+        total++;
+        int fd = open(p, O_RDWR | O_NONBLOCK);
+        const char *mark;
+        if (fd >= 0) {
+            mark = "rw";
+            rw++;
+            close(fd);
+        } else {
+            fd = open(p, O_RDONLY | O_NONBLOCK);
+            if (fd >= 0) {
+                mark = "ro";
+                ro++;
+                close(fd);
+            } else {
+                mark = "no";
+            }
+        }
+        out_printf("%-24s %-5s %04o  %-5u %-5u %s\n", e->d_name,
+                   S_ISCHR(st.st_mode) ? "chr" : "blk",
+                   (unsigned)(st.st_mode & 07777), (unsigned)st.st_uid, (unsigned)st.st_gid, mark);
+    }
+    closedir(d);
+    out_printf("total=%d rw=%d ro=%d no=%d\n", total, rw, ro, total - rw - ro);
+}
+
+int cmd_scan(int argc, char **argv) {
+    out_printf("node scan begin\n");
+    scan_nodes("/dev");
+    scan_nodes("/dev/snd");
+    scan_nodes("/dev/graphics");
+    scan_nodes("/dev/block");
+    return 0;
+}
+
+static const char *g_matrix[] = {
+    "/proc/kallsyms",
+    "/proc/config.gz",
+    "/proc/modules",
+    "/proc/version",
+    "/proc/cmdline",
+    "/proc/slabinfo",
+    "/proc/timer_list",
+    "/proc/sched_debug",
+    "/proc/interrupts",
+    "/proc/iomem",
+    "/proc/kmsg",
+    "/proc/buddyinfo",
+    "/proc/zoneinfo",
+    "/proc/vmallocinfo",
+    "/proc/pagetypeinfo",
+    "/proc/softirqs",
+    "/proc/lockdep",
+    "/proc/keys",
+    "/proc/sys/kernel/randomize_va_space",
+    "/proc/sys/kernel/kptr_restrict",
+    "/proc/sys/kernel/dmesg_restrict",
+    "/proc/sys/kernel/perf_event_paranoid",
+    "/proc/sys/kernel/panic_on_oops",
+    "/proc/sys/vm/mmap_min_addr",
+    "/proc/sys/vm/panic_on_oom",
+    "/proc/sys/net/core/rmem_max",
+    "/sys/fs/selinux/enforce",
+    "/sys/fs/selinux/policy",
+    "/sys/fs/selinux/booleans",
+    "/sys/kernel/debug",
+    "/sys/kernel/tracing",
+    "/sys/class/kgsl",
+    "/sys/class/kgsl/kgsl-3d0",
+    "/sys/module/kgsl",
+    "/sys/module/binder",
+    "/sys/module/ashmem",
+    "/sys/devices/system/cpu/online",
+    "/sys/block",
+    "/proc/device-tree",
+    "/proc/device-tree/model",
+    "/proc/device-tree/compatible",
+    NULL
+};
+
+int cmd_matrix(int argc, char **argv) {
+    out_printf("path access matrix (P=open ok, listed first bytes)\n");
+    for (int i = 0; g_matrix[i]; i++) {
+        const char *p = g_matrix[i];
+        struct stat st;
+        if (stat(p, &st) != 0) {
+            out_printf("P %-46s <stat: %s>\n", p, strerror(errno));
+            continue;
+        }
+        if (S_ISDIR(st.st_mode)) {
+            DIR *d = opendir(p);
+            if (!d) {
+                out_printf("D %-46s <opendir: %s>\n", p, strerror(errno));
+                continue;
+            }
+            int n = 0;
+            struct dirent *e;
+            while ((e = readdir(d)) != NULL) {
+                if (e->d_name[0] == '.') continue;
+                n++;
+            }
+            closedir(d);
+            out_printf("D %-46s ok entries~%d\n", p, n);
+            continue;
+        }
+        int fd = open(p, O_RDONLY);
+        if (fd < 0) {
+            out_printf("F %-46s <open: %s>\n", p, strerror(errno));
+            continue;
+        }
+        char b[96];
+        ssize_t n = read(fd, b, sizeof(b) - 1);
+        close(fd);
+        if (n <= 0) {
+            out_printf("F %-46s <read: %s>\n", p, n < 0 ? strerror(errno) : "empty");
+            continue;
+        }
+        b[n] = 0;
+        for (ssize_t k = 0; k < n; k++) {
+            if (b[k] == '\n' || b[k] == '\r' || b[k] == '\t') b[k] = ' ';
+        }
+        out_printf("F %-46s ok [%s]\n", p, b);
+    }
+    return 0;
+}
+
+struct binder_version {
+    int32_t protocol_version;
+};
+
+#define BINDER_VERSION_CODE 0xC0046209
+
+int cmd_binder(int argc, char **argv) {
+    out_printf("binder probe\n");
+    int fd = open("/dev/binder", O_RDWR | O_NONBLOCK);
+    if (fd < 0) {
+        out_printf("open /dev/binder failed: %s\n", strerror(errno));
+        return 0;
+    }
+    out_printf("open /dev/binder ok\n");
+    struct binder_version v;
+    memset(&v, 0, sizeof(v));
+    int r = ioctl(fd, BINDER_VERSION_CODE, &v);
+    if (r == 0) {
+        out_printf("BINDER_VERSION ok protocol=%d\n", (int)v.protocol_version);
+    } else {
+        out_printf("BINDER_VERSION failed: %s\n", strerror(errno));
+    }
+    unsigned char *m = (unsigned char *)mmap(NULL, 4096, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (m == MAP_FAILED) {
+        out_printf("mmap binder failed: %s\n", strerror(errno));
+    } else {
+        out_printf("mmap binder ok\n");
+        munmap(m, 4096);
+    }
+    close(fd);
+    return 0;
+}
+
+int cmd_kgsl(int argc, char **argv) {
+    out_printf("kgsl probe\n");
+    int fd = open("/dev/kgsl-3d0", O_RDWR | O_NONBLOCK);
+    if (fd < 0) {
+        out_printf("open /dev/kgsl-3d0 failed: %s\n", strerror(errno));
+        return 0;
+    }
+    out_printf("open /dev/kgsl-3d0 ok\n");
+    close(fd);
+    const char *paths[] = {
+        "/sys/class/kgsl",
+        "/sys/class/kgsl/kgsl-3d0",
+        "/sys/class/kgsl/kgsl-3d0/gpu_model",
+        "/sys/class/kgsl/kgsl-3d0/dev",
+        "/sys/class/kgsl/kgsl-3d0/kgsl_version",
+        "/sys/module/kgsl",
+        "/proc/device-tree/model",
+        "/proc/device-tree/compatible",
+        "/proc/device-tree/qcom,kgsl-3d0",
+        "/proc/device-tree/qcom,kgsl-3d0/compatible",
+        NULL
+    };
+    for (int i = 0; paths[i]; i++) {
+        struct stat st;
+        if (stat(paths[i], &st) != 0) {
+            out_printf("%-46s <stat: %s>\n", paths[i], strerror(errno));
+            continue;
+        }
+        if (S_ISDIR(st.st_mode)) {
+            DIR *d = opendir(paths[i]);
+            if (!d) {
+                out_printf("%-46s <opendir: %s>\n", paths[i], strerror(errno));
+                continue;
+            }
+            int n = 0;
+            struct dirent *e;
+            while ((e = readdir(d)) != NULL) {
+                if (e->d_name[0] == '.') continue;
+                n++;
+            }
+            closedir(d);
+            out_printf("%-46s dir entries~%d\n", paths[i], n);
+            continue;
+        }
+        dump_file(paths[i]);
+    }
     return 0;
 }

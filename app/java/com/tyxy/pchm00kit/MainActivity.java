@@ -17,6 +17,14 @@ public class MainActivity extends Activity {
 
     private native String nativeProbe();
 
+    private native String nativeScan();
+
+    private native String nativeMatrix();
+
+    private native String nativeBinder();
+
+    private native String nativeKgsl();
+
     private native String nativeTrigger(int rounds, int pump, int conn);
 
     private TextView logView;
@@ -30,13 +38,18 @@ public class MainActivity extends Activity {
         logView = (TextView) findViewById(R.id.log);
         prefs = getSharedPreferences("run", MODE_PRIVATE);
         if (prefs.getBoolean("running", false)) {
-            logView.append("上次运行异常终止：进程在触发过程中被终止（可能是命中内核 UAF）\n");
+            logView.append("上次运行异常终止：进程在触发过程中被终止\n");
             prefs.edit().putBoolean("running", false).apply();
         }
-        findViewById(R.id.btn_probe).setOnClickListener(new View.OnClickListener() {
+        bind(R.id.btn_probe, 0);
+        bind(R.id.btn_scan, 1);
+        bind(R.id.btn_matrix, 2);
+        bind(R.id.btn_binder, 3);
+        bind(R.id.btn_kgsl, 4);
+        findViewById(R.id.btn_all).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                runProbe();
+                runSection(5);
             }
         });
         findViewById(R.id.btn_trigger).setOnClickListener(new View.OnClickListener() {
@@ -47,12 +60,48 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void runProbe() {
+    private void bind(int id, final int which) {
+        findViewById(id).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runSection(which);
+            }
+        });
+    }
+
+    private String section(int which) {
+        switch (which) {
+            case 0:
+                return nativeProbe();
+            case 1:
+                return nativeScan();
+            case 2:
+                return nativeMatrix();
+            case 3:
+                return nativeBinder();
+            case 4:
+                return nativeKgsl();
+            default:
+                return "";
+        }
+    }
+
+    private void runSection(final int which) {
         logView.setText("");
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final String s = nativeProbe();
+                final String s;
+                if (which == 5) {
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < 5; i++) {
+                        sb.append("===== section ").append(i + 1).append(" =====\n");
+                        sb.append(section(i)).append("\n");
+                    }
+                    s = sb.toString();
+                } else {
+                    s = section(which);
+                }
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
