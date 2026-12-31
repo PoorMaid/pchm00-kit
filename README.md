@@ -1,0 +1,35 @@
+# PCHM00 Kit
+
+面向 OPPO A11n（PCHM00 / OP4A54 / SM6125 trinket / Android 9 / kernel 4.14.98-perf+）的
+本机实验工具。目标是在锁 BL、无 fastboot、无 AVB 写入通道的机器上，走纯用户态路径验证
+内核提权可行性。
+
+## 当前阶段
+
+| 版本 | 内容 |
+|---|---|
+| v0.1.0 | 环境探测 + 第一版触发尝试（已验证 pump 逻辑错误，作废） |
+| v0.1.1 | 触发重写：inflight 泵 + GC close 风暴；探测补充节点与限制项 |
+
+## 结构
+
+```
+native/include/kit.h     公共接口与输出收口声明
+native/src/out.c         输出收口（stdout / 内存缓冲双模）
+native/src/probe.c       只读环境探测
+native/src/trigger.c     CVE-2021-0920 方向触发实验
+native/src/jni.c         JNI 桥
+native/src/main.c        命令行入口
+app/                     Android 壳工程（Manifest / 布局 / Activity）
+ci/build.sh              CI 与本地共用的构建脚本
+```
+
+## 构建
+
+CI 由 GitHub Actions 完成，构建成功即发布到 Releases。
+本地构建需要 Android SDK build-tools、platform、NDK 与 JDK 11+。
+
+## 说明
+
+本仓库产物仅用于自有设备的兼容性与可行性实验，不做分发用途。使用时自行承担设备重启等
+影响；本工具不写任何分区，不改系统文件。
