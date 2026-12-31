@@ -58,3 +58,20 @@ Java_com_tyxy_pchm00kit_MainActivity_nativeTrigger(JNIEnv *env, jobject thiz, ji
     cmd_trigger(4, argv);
     return out_to_java(env);
 }
+
+JNIEXPORT jstring JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeEnvLine(JNIEnv *env, jobject thiz) {
+    char buf[320];
+    env_line(buf, sizeof(buf));
+    return (*env)->NewStringUTF(env, buf);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeExploit(JNIEnv *env, jobject thiz, jint rounds) {
+    out_init(0);
+    char rs[24];
+    snprintf(rs, sizeof(rs), "%d", (int)rounds);
+    char *argv[] = { "exploit", rs, NULL };
+    cmd_exploit(2, argv);
+    return out_to_java(env);
+}

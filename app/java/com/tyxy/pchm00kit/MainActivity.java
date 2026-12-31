@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -30,7 +31,13 @@ public class MainActivity extends Activity {
 
     private native String nativeTrigger(int rounds, int pump, int conn);
 
+    private native String nativeExploit(int rounds);
+
+    private native String nativeEnvLine();
+
     private TextView logView;
+    private TextView envView;
+    private ScrollView scroll;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
 
@@ -39,9 +46,11 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         logView = (TextView) findViewById(R.id.log);
+        envView = (TextView) findViewById(R.id.env_line);
+        scroll = (ScrollView) findViewById(R.id.log_panel);
         prefs = getSharedPreferences("run", MODE_PRIVATE);
         if (prefs.getBoolean("running", false)) {
-            logView.append("上次运行异常终止：进程在触发过程中被终止\n");
+            append("上次运行异常终止：进程在内核交互过程中被终止\n");
             prefs.edit().putBoolean("running", false).apply();
         }
         bind(R.id.btn_probe, 0);
@@ -61,6 +70,12 @@ public class MainActivity extends Activity {
                 runTrigger();
             }
         });
+        findViewById(R.id.btn_exploit).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runExploit();
+            }
+        });
         findViewById(R.id.btn_copy).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -71,6 +86,28 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 logView.setText("");
+            }
+        });
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String line = nativeEnvLine();
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        envView.setText(line);
+                    }
+                });
+            }
+        }, "env").start();
+    }
+
+    private void append(String s) {
+        logView.append(s);
+        scroll.post(new Runnable() {
+            @Override
+            public void run() {
+                scroll.fullScroll(View.FOCUS_DOWN);
             }
         });
     }
@@ -131,7 +168,7 @@ public class MainActivity extends Activity {
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
-                        logView.append(s);
+                        append(s);
                     }
                 });
             }
@@ -151,7 +188,7 @@ public class MainActivity extends Activity {
         final int rounds = readInt(R.id.in_rounds, 20000);
         final int pump = readInt(R.id.in_threads, 2);
         final int conn = readInt(R.id.in_conn, 2);
-        logView.append("\n--- trigger rounds=" + rounds + " pump=" + pump + " conn=" + conn + " ---\n");
+        append("\n--- trigger rounds=" + rounds + " pump=" + pump + " conn=" + conn + " ---\n");
         prefs.edit().putBoolean("running", true).apply();
         new Thread(new Runnable() {
             @Override
@@ -161,10 +198,29 @@ public class MainActivity extends Activity {
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
-                        logView.append(s);
+                        append(s);
                     }
                 });
             }
         }, "trigger").start();
+    }
+
+    private void runExploit() {
+        final int rounds = readInt(R.id.in_rounds, 20000);
+        append("\n--- 利用测试 rounds=" + rounds + " ---\n");
+        prefs.edit().putBoolean("running", true).apply();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String s = nativeExploit(rounds);
+                prefs.edit().putBoolean("running", false).apply();
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        append(s);
+                    }
+                });
+            }
+        }, "exploit").start();
     }
 }

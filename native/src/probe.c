@@ -331,8 +331,8 @@ struct binder_write_read {
 
 #define BINDER_VERSION_CODE 0xC0046209
 #define BINDER_WRITE_READ_CODE 0xC0306201
-#define BC_ENTER_LOOPER 12
-#define BC_EXIT_LOOPER 13
+#define BC_ENTER_LOOPER 0x0000630cU
+#define BC_EXIT_LOOPER 0x0000630dU
 
 int cmd_binder(int argc, char **argv) {
     out_printf("binder probe\n");
@@ -365,7 +365,7 @@ int cmd_binder(int argc, char **argv) {
     int r0 = ioctl(fd, BINDER_WRITE_READ_CODE, &bwr);
     out_printf("BWR empty ret=%d errno=%s\n", r0, r0 < 0 ? strerror(errno) : "none");
 
-    int32_t wb[2];
+    uint32_t wb[2];
     wb[0] = BC_ENTER_LOOPER;
     memset(&bwr, 0, sizeof(bwr));
     bwr.write_size = 4;

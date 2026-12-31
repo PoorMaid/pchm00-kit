@@ -54,6 +54,7 @@ javac -source 8 -target 8 -encoding UTF-8 \
     "$ROOT"/native/src/out.c \
     "$ROOT"/native/src/probe.c \
     "$ROOT"/native/src/trigger.c \
+    "$ROOT"/native/src/exploit.c \
     "$ROOT"/native/src/jni.c \
     -I "$ROOT/native/include"
 

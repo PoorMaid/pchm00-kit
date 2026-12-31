@@ -23,7 +23,7 @@ mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/lib/arm64-v8a"
     --min-sdk-version 28 \
     --target-sdk-version 28 \
     --version-code "$(cat "$ROOT/ci/vcode.txt")" \
-    --version-name "${VERSION:-0.3.1}"
+    --version-name "${VERSION:-0.4.0}"
 
 "$JDK/bin/javac" -source 8 -target 8 -encoding UTF-8 \
     -bootclasspath "$PLAT/android.jar" \
@@ -40,6 +40,7 @@ mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/lib/arm64-v8a"
     "$ROOT/native/src/out.c" \
     "$ROOT/native/src/probe.c" \
     "$ROOT/native/src/trigger.c" \
+    "$ROOT/native/src/exploit.c" \
     "$ROOT/native/src/jni.c" \
     -I "$ROOT/native/include"
 

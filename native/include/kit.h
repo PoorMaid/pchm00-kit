@@ -34,5 +34,7 @@ int cmd_scan(int argc, char **argv);
 int cmd_matrix(int argc, char **argv);
 int cmd_binder(int argc, char **argv);
 int cmd_kgsl(int argc, char **argv);
+int cmd_exploit(int argc, char **argv);
+void env_line(char *dst, size_t n);
 
 #endif

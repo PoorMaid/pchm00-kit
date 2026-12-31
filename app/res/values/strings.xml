@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PCHM00 Kit</string>
+    <string name="app_name">PCHM00 工具箱</string>
+    <string name="subtitle">SM6125 · kernel 4.14.98 · Android 9</string>
+    <string name="env_pending">读取设备状态…</string>
+    <string name="act_exploit">开始利用测试</string>
+    <string name="act_all">一键全跑</string>
+    <string name="tag_probe">环境</string>
+    <string name="tag_scan">节点</string>
+    <string name="tag_matrix">路径</string>
+    <string name="tag_binder">binder</string>
+    <string name="tag_kgsl">kgsl</string>
+    <string name="tag_trigger">触发</string>
+    <string name="sec_output">输出</string>
+    <string name="act_copy">复制全部</string>
+    <string name="act_clear">清空</string>
+    <string name="hint_rounds">轮数</string>
+    <string name="hint_pump">泵</string>
+    <string name="hint_conn">连接</string>
+    <string name="log_ready">就绪。点「开始利用测试」跑第一阶段，或点「一键全跑」采集全部诊断。\n</string>
 </resources>

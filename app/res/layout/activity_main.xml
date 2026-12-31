@@ -3,133 +3,246 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="10dp">
-
-    <Button
-        android:id="@+id/btn_probe"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="① 全量环境探测" />
+    android:background="@color/bg">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:background="@drawable/bg_header"
+        android:paddingLeft="20dp"
+        android:paddingRight="20dp"
+        android:paddingTop="20dp"
+        android:paddingBottom="16dp">
 
-        <Button
-            android:id="@+id/btn_scan"
-            android:layout_width="0dp"
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="② 节点扫描" />
+            android:text="@string/app_name"
+            android:textColor="@color/ink"
+            android:textSize="23sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.02"/>
 
-        <Button
-            android:id="@+id/btn_matrix"
-            android:layout_width="0dp"
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="③ 路径矩阵" />
-    </LinearLayout>
+            android:layout_marginTop="4dp"
+            android:text="@string/subtitle"
+            android:textColor="@color/muted"
+            android:textSize="11sp"/>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/btn_binder"
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/env_line"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="④ binder 面" />
-
-        <Button
-            android:id="@+id/btn_kgsl"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="⑤ kgsl 面" />
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_chip_row"
+            android:fontFamily="monospace"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:text="@string/env_pending"
+            android:textColor="@color/cyan"
+            android:textSize="10sp"/>
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:paddingTop="6dp">
-
-        <EditText
-            android:id="@+id/in_rounds"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="轮数"
-            android:inputType="number"
-            android:text="20000" />
-
-        <EditText
-            android:id="@+id/in_threads"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="泵线程"
-            android:inputType="number"
-            android:text="2" />
-
-        <EditText
-            android:id="@+id/in_conn"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="连接线程"
-            android:inputType="number"
-            android:text="2" />
+        android:paddingLeft="14dp"
+        android:paddingRight="14dp"
+        android:paddingTop="14dp">
 
         <Button
-            android:id="@+id/btn_trigger"
+            android:id="@+id/btn_exploit"
+            style="@style/Pill"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1.6"
+            android:background="@drawable/bg_primary"
+            android:text="@string/act_exploit"
+            android:textColor="#04141C"
+            android:textSize="15sp"
+            android:textStyle="bold"/>
+
+        <Button
+            android:id="@+id/btn_all"
+            style="@style/Pill"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginLeft="10dp"
+            android:layout_weight="1"
+            android:text="@string/act_all"/>
+    </LinearLayout>
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingLeft="14dp"
+        android:paddingRight="14dp"
+        android:paddingTop="12dp"
+        android:scrollbars="none">
+
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="⑥ 触发" />
-    </LinearLayout>
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_probe"
+                style="@style/Pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/tag_probe"/>
+
+            <Button
+                android:id="@+id/btn_scan"
+                style="@style/Pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:text="@string/tag_scan"/>
+
+            <Button
+                android:id="@+id/btn_matrix"
+                style="@style/Pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:text="@string/tag_matrix"/>
+
+            <Button
+                android:id="@+id/btn_binder"
+                style="@style/Pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:text="@string/tag_binder"/>
+
+            <Button
+                android:id="@+id/btn_kgsl"
+                style="@style/Pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:text="@string/tag_kgsl"/>
+
+            <Button
+                android:id="@+id/btn_trigger"
+                style="@style/Pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:text="@string/tag_trigger"/>
+        </LinearLayout>
+    </HorizontalScrollView>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingLeft="14dp"
+        android:paddingRight="14dp"
+        android:paddingTop="12dp">
 
-        <Button
-            android:id="@+id/btn_all"
+        <EditText
+            android:id="@+id/in_rounds"
+            style="@style/Field"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="38dp"
             android:layout_weight="1"
-            android:text="⑦ 一键全跑" />
+            android:hint="@string/hint_rounds"
+            android:inputType="number"
+            android:text="20000"/>
 
-        <Button
-            android:id="@+id/btn_copy"
+        <EditText
+            android:id="@+id/in_threads"
+            style="@style/Field"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginLeft="8dp"
             android:layout_weight="1"
-            android:text="复制全部" />
+            android:hint="@string/hint_pump"
+            android:inputType="number"
+            android:text="2"/>
 
-        <Button
-            android:id="@+id/btn_clear"
+        <EditText
+            android:id="@+id/in_conn"
+            style="@style/Field"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginLeft="8dp"
             android:layout_weight="1"
-            android:text="清空" />
+            android:hint="@string/hint_conn"
+            android:inputType="number"
+            android:text="2"/>
     </LinearLayout>
 
-    <ScrollView
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginLeft="14dp"
+        android:layout_marginRight="14dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="14dp"
         android:layout_weight="1"
-        android:paddingTop="6dp">
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="12dp">
 
-        <TextView
-            android:id="@+id/log"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:textIsSelectable="true"
-            android:textSize="11sp" />
-    </ScrollView>
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/sec_output"
+                android:textColor="@color/ink"
+                android:textSize="13sp"
+                android:textStyle="bold"/>
+
+            <Button
+                android:id="@+id/btn_copy"
+                style="@style/TextBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/act_copy"/>
+
+            <Button
+                android:id="@+id/btn_clear"
+                style="@style/TextBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="4dp"
+                android:text="@string/act_clear"
+                android:textColor="@color/muted"/>
+        </LinearLayout>
+
+        <ScrollView
+            android:id="@+id/log_panel"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="1"
+            android:scrollbars="vertical">
+
+            <TextView
+                android:id="@+id/log"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/log_ready"
+                android:textColor="#B9C6D3"
+                android:textIsSelectable="true"
+                android:textSize="10sp"/>
+        </ScrollView>
+    </LinearLayout>
 </LinearLayout>
