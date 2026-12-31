@@ -150,5 +150,13 @@ int cmd_probe(int argc, char **argv) {
     open_state("/dev/binder");
     open_state("/dev/ashmem");
     open_state("/dev/tun");
+    out_printf("--- kgsl surface ---\n");
+    dump_file("/sys/class/kgsl/kgsl-3d0/gpu_model");
+    dump_file("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage");
+    dump_file("/sys/class/kgsl/kgsl-3d0/gpuclk");
+    dump_file("/sys/class/kgsl/kgsl-3d0/dev");
+    dump_file("/sys/class/kgsl/kgsl-3d0/device/driver/module/version");
+    dump_file("/sys/class/kgsl/kgsl-3d0/pwrscale/trustzone/gpu_freq_table");
+    dump_file("/sys/fs/selinux/enforce");
     return 0;
 }

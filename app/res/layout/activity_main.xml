@@ -31,7 +31,16 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:hint="线程"
+            android:hint="泵线程"
+            android:inputType="number"
+            android:text="2" />
+
+        <EditText
+            android:id="@+id/in_conn"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="连接线程"
             android:inputType="number"
             android:text="2" />
 

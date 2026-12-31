@@ -14,13 +14,15 @@ Java_com_tyxy_pchm00kit_MainActivity_nativeProbe(JNIEnv *env, jobject thiz) {
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_tyxy_pchm00kit_MainActivity_nativeTrigger(JNIEnv *env, jobject thiz, jint rounds, jint threads) {
+Java_com_tyxy_pchm00kit_MainActivity_nativeTrigger(JNIEnv *env, jobject thiz, jint rounds, jint pump, jint conn) {
     out_init(0);
     char rs[24];
-    char ts[24];
+    char ps[24];
+    char cs[24];
     snprintf(rs, sizeof(rs), "%d", (int)rounds);
-    snprintf(ts, sizeof(ts), "%d", (int)threads);
-    char *argv[] = { "trigger", rs, ts, NULL };
-    cmd_trigger(3, argv);
+    snprintf(ps, sizeof(ps), "%d", (int)pump);
+    snprintf(cs, sizeof(cs), "%d", (int)conn);
+    char *argv[] = { "trigger", rs, ps, cs, NULL };
+    cmd_trigger(4, argv);
     return out_to_java(env);
 }
