@@ -135,7 +135,11 @@ static int binder_cmd(int fd, uint32_t cmd, uint64_t arg, int *err_out) {
     wb[3] = (uint32_t)(arg >> 32);
     struct binder_write_read_local bwr;
     memset(&bwr, 0, sizeof(bwr));
-    bwr.write_size = (int64_t)(sizeof(uint32_t) * (cmd == 0x0000631aU ? 4 : 2));
+    int nwords = 2;
+    if (cmd == 0x0000630cU || cmd == 0x0000630dU) nwords = 1;
+    else if (cmd == 0x0000630eU || cmd == 0x0000630fU) nwords = 4;
+    else if (cmd == 0x00006314U) nwords = 3;
+    bwr.write_size = (int64_t)(sizeof(uint32_t) * (size_t)nwords);
     bwr.write_buffer = (uint64_t)(uintptr_t)wb;
     int r = ioctl(fd, BINDER_WRITE_READ_CODE, &bwr);
     if (err_out) *err_out = errno;
@@ -227,8 +231,8 @@ static void audit_kgsl(void) {
     }
     uint32_t ver[4];
     memset(ver, 0, sizeof(ver));
-    unsigned long verl_cmds[3] = { 0xC0100900UL, 0x80040900UL, 0x80080904UL };
-    for (int vi = 0; vi < 3; vi++) {
+    unsigned long verl_cmds[4] = { 0x80100900UL, 0xC0100900UL, 0x80040900UL, 0x80080904UL };
+    for (int vi = 0; vi < 4; vi++) {
         memset(ver, 0, sizeof(ver));
         if (ioctl(fd, verl_cmds[vi], ver) == 0) {
             out_printf("  GET_VERSION[0x%08lx] drv=%u.%u dev=%u.%u\n", verl_cmds[vi], ver[0], ver[1], ver[2], ver[3]);
@@ -273,23 +277,39 @@ static void audit_ashmem(void) {
         out_printf("  open 失败: %s\n", strerror(errno));
         return;
     }
-    char nm[64];
-    strcpy(nm, "kit");
-    if (ioctl(fd, _IOW(0x77, 1, char *), nm) == 0) out_printf("  SET_NAME ok\n");
-    else out_printf("  SET_NAME 失败: %s\n", strerror(errno));
+    char nm[256];
     memset(nm, 0, sizeof(nm));
-    if (ioctl(fd, _IOR(0x77, 2, char *), nm) == 0) out_printf("  GET_NAME ok len=%zu\n", strlen(nm));
-    else out_printf("  GET_NAME 失败: %s\n", strerror(errno));
+    strcpy(nm, "kit");
+    unsigned long name_cmds[2] = { 0x40507701UL, 0x41007701UL };
+    int name_ok = 0;
+    for (int i = 0; i < 2; i++) {
+        if (ioctl(fd, name_cmds[i], nm) == 0) { out_printf("  SET_NAME[0x%08lx] ok\n", name_cmds[i]); name_ok = 1; break; }
+        out_printf("  SET_NAME[0x%08lx] 失败: %s\n", name_cmds[i], strerror(errno));
+    }
+    if (name_ok) {
+        memset(nm, 0, sizeof(nm));
+        if (ioctl(fd, 0x80807702UL, nm) == 0) out_printf("  GET_NAME ok len=%zu\n", strlen(nm));
+        else out_printf("  GET_NAME[0x80807702] 失败: %s\n", strerror(errno));
+    }
     if (ioctl(fd, _IOW(0x77, 3, size_t), (size_t)4096) == 0) out_printf("  SET_SIZE 4096 ok\n");
     else out_printf("  SET_SIZE 失败: %s\n", strerror(errno));
     if (ioctl(fd, _IOW(0x77, 3, size_t), (size_t)0x7ffffff0UL) == 0) out_printf("  SET_SIZE 0x7ffffff0 ok\n");
     else out_printf("  SET_SIZE 2G 失败: %s\n", strerror(errno));
-    if (ioctl(fd, _IOW(0x77, 4, size_t), (size_t)0) == 0) out_printf("  PIN ok\n");
-    else out_printf("  PIN 失败: %s\n", strerror(errno));
-    if (ioctl(fd, _IOW(0x77, 5, size_t), (size_t)0) == 0) out_printf("  UNPIN ok\n");
-    else out_printf("  UNPIN 失败: %s\n", strerror(errno));
-    if (ioctl(fd, _IO(0x77, 9), 0) == 0) out_printf("  PURGE_ALL ok\n");
-    else out_printf("  PURGE_ALL 失败: %s\n", strerror(errno));
+    unsigned long pin_cmds[2] = { 0x40087705UL, 0x40087704UL };
+    for (int i = 0; i < 2; i++) {
+        if (ioctl(fd, pin_cmds[i], (size_t)0) == 0) { out_printf("  PIN[0x%08lx] ok\n", pin_cmds[i]); break; }
+        out_printf("  PIN[0x%08lx] 失败: %s\n", pin_cmds[i], strerror(errno));
+    }
+    unsigned long unpin_cmds[2] = { 0x40087706UL, 0x40087705UL };
+    for (int i = 0; i < 2; i++) {
+        if (ioctl(fd, unpin_cmds[i], (size_t)0) == 0) { out_printf("  UNPIN[0x%08lx] ok\n", unpin_cmds[i]); break; }
+        out_printf("  UNPIN[0x%08lx] 失败: %s\n", unpin_cmds[i], strerror(errno));
+    }
+    unsigned long purge_cmds[2] = { 0x40087708UL, 0x40087709UL };
+    for (int i = 0; i < 2; i++) {
+        if (ioctl(fd, purge_cmds[i], (size_t)0) == 0) { out_printf("  PURGE[0x%08lx] ok\n", purge_cmds[i]); break; }
+        out_printf("  PURGE[0x%08lx] 失败: %s\n", purge_cmds[i], strerror(errno));
+    }
     close(fd);
 }
 
