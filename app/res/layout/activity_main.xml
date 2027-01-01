@@ -142,6 +142,24 @@
                 android:text="@string/tag_kgsl"/>
 
             <Button
+                android:id="@+id/btn_audit"
+                style="@style/Pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:text="@string/tag_audit"
+                android:textColor="@color/cyan"/>
+
+            <Button
+                android:id="@+id/btn_try"
+                style="@style/Pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:text="@string/tag_try"
+                android:textColor="@color/cyan"/>
+
+            <Button
                 android:id="@+id/btn_trigger"
                 style="@style/Pill"
                 android:layout_width="wrap_content"
@@ -260,10 +278,18 @@
                 android:textStyle="bold"/>
 
             <Button
+                android:id="@+id/btn_export"
+                style="@style/TextBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/act_export"/>
+
+            <Button
                 android:id="@+id/btn_copy"
                 style="@style/TextBtn"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginLeft="4dp"
                 android:text="@string/act_copy"/>
 
             <Button

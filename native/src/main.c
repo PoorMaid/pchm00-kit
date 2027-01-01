@@ -17,6 +17,8 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "binder")) return cmd_binder(argc - 1, argv + 1);
     if (!strcmp(argv[1], "kgsl")) return cmd_kgsl(argc - 1, argv + 1);
     if (!strcmp(argv[1], "trigger")) return cmd_trigger(argc - 1, argv + 1);
+    if (!strcmp(argv[1], "audit")) return cmd_audit(argc - 1, argv + 1);
+    if (!strcmp(argv[1], "try")) return cmd_try(argc - 1, argv + 1);
     usage(argv[0]);
     return 2;
 }

@@ -41,6 +41,7 @@ mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/lib/arm64-v8a"
     "$ROOT/native/src/probe.c" \
     "$ROOT/native/src/trigger.c" \
     "$ROOT/native/src/exploit.c" \
+    "$ROOT/native/src/audit.c" \
     "$ROOT/native/src/jni.c" \
     -I "$ROOT/native/include"
 

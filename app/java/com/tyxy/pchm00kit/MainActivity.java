@@ -1,10 +1,13 @@
 package com.tyxy.pchm00kit;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -12,6 +15,12 @@ import android.widget.EditText;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
 
@@ -32,6 +41,10 @@ public class MainActivity extends Activity {
     private native String nativeTrigger(int rounds, int pump, int conn);
 
     private native String nativeExploit(int sec, int threads, int dlen, Object cb);
+
+    private native String nativeAudit();
+
+    private native String nativeTry(int sec, Object cb);
 
     private native String nativeEnvLine();
 
@@ -55,6 +68,27 @@ public class MainActivity extends Activity {
         if (prefs.getBoolean("running", false)) {
             append("上次运行异常终止：进程在内核交互过程中被终止\n");
             prefs.edit().putBoolean("running", false).apply();
+        }
+        findViewById(R.id.btn_audit).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runAudit();
+            }
+        });
+        findViewById(R.id.btn_try).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                runTry();
+            }
+        });
+        findViewById(R.id.btn_export).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                exportLog();
+            }
+        });
+        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, 1);
         }
         bind(R.id.btn_probe, 0);
         bind(R.id.btn_scan, 1);
@@ -130,6 +164,34 @@ public class MainActivity extends Activity {
                 scroll.fullScroll(View.FOCUS_DOWN);
             }
         });
+    }
+
+    private void exportLog() {
+        CharSequence text = logView.getText();
+        if (text == null || text.length() == 0) {
+            Toast.makeText(this, "没有可导出的内容", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);
+            Toast.makeText(this, R.string.perm_denied, Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            String ts = new SimpleDateFormat("MMdd-HHmmss", Locale.US).format(new Date());
+            File f = new File(dir, "kitsune-" + ts + ".txt");
+            FileOutputStream fo = new FileOutputStream(f);
+            fo.write(text.toString().getBytes("UTF-8"));
+            fo.flush();
+            fo.close();
+            Toast.makeText(this, "已导出 " + f.getAbsolutePath(), Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "导出失败：" + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void copyAll() {
@@ -235,6 +297,53 @@ public class MainActivity extends Activity {
                 });
             }
         }, "trigger").start();
+    }
+
+    private void runAudit() {
+        if (busy) {
+            Toast.makeText(this, "上一次还在跑，先点停止", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        busy = true;
+        logView.setText("");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final String s = nativeAudit();
+                busy = false;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        append(s);
+                    }
+                });
+            }
+        }, "audit").start();
+    }
+
+    private void runTry() {
+        if (busy) {
+            Toast.makeText(this, "上一次还在跑，先点停止", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        busy = true;
+        final int sec = readInt(R.id.in_sec, 60);
+        append("\n--- 全向尝试 总秒数=" + sec + " ---\n");
+        prefs.edit().putBoolean("running", true).apply();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                nativeTry(sec, MainActivity.this);
+                prefs.edit().putBoolean("running", false).apply();
+                busy = false;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        append("\n--- 本次结束 ---\n");
+                    }
+                });
+            }
+        }, "try").start();
     }
 
     private void runExploit() {

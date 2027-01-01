@@ -413,6 +413,24 @@ int cmd_binder(int argc, char **argv) {
     return 0;
 }
 
+struct kgsl_version {
+    uint32_t drv_major;
+    uint32_t drv_minor;
+    uint32_t dev_major;
+    uint32_t dev_minor;
+};
+
+struct kgsl_devprops {
+    uint32_t type;
+    uint32_t pad;
+    void *value;
+    size_t size;
+};
+
+#define KGSL_IOCTL_GET_VERSION _IOWR(0x09, 0x00, struct kgsl_version)
+#define KGSL_IOCTL_GET_FLAGS _IOR(0x09, 0x01, unsigned int)
+#define KGSL_IOCTL_DEVICE_GETPROPERTY _IOWR(0x09, 0x02, struct kgsl_devprops)
+
 int cmd_kgsl(int argc, char **argv) {
     out_printf("kgsl probe\n");
     int fd = open("/dev/kgsl-3d0", O_RDWR | O_NONBLOCK);
@@ -421,6 +439,57 @@ int cmd_kgsl(int argc, char **argv) {
         return 0;
     }
     out_printf("open /dev/kgsl-3d0 ok\n");
+    {
+        struct kgsl_version kv;
+        memset(&kv, 0, sizeof(kv));
+        errno = 0;
+        int r = ioctl(fd, KGSL_IOCTL_GET_VERSION, &kv);
+        if (r == 0) {
+            out_printf("ioctl GET_VERSION ok drv=%u.%u dev=%u.%u\n", kv.drv_major, kv.drv_minor, kv.dev_major, kv.dev_minor);
+        } else {
+            out_printf("ioctl GET_VERSION ret=%d errno=%s\n", r, strerror(errno));
+        }
+        unsigned int flags = 0;
+        errno = 0;
+        r = ioctl(fd, KGSL_IOCTL_GET_FLAGS, &flags);
+        if (r == 0) {
+            out_printf("ioctl GET_FLAGS ok flags=0x%08x\n", flags);
+        } else {
+            out_printf("ioctl GET_FLAGS ret=%d errno=%s\n", r, strerror(errno));
+        }
+        static const struct { unsigned int type; const char *name; } props[] = {
+            { 1, "DEVICE_INFO" },
+            { 6, "MMU_ENABLE" },
+            { 7, "INTERRUPT_WAITS" },
+            { 8, "VERSION" },
+            { 9, "GPU_RESET_STAT" },
+            { 12, "UCHE_GMEM_VADDR" },
+            { 13, "SP_GENERIC_MEM" },
+            { 14, "UCODE_VERSION" },
+            { 15, "GPMU_VERSION" },
+            { 16, "GPU_MODEL" },
+            { 17, "GPU_REVISION" },
+            { 18, "GPU_ID" },
+            { 0, NULL }
+        };
+        unsigned char buf[128];
+        for (int i = 0; props[i].name; i++) {
+            struct kgsl_devprops gp;
+            memset(&gp, 0, sizeof(gp));
+            memset(buf, 0, sizeof(buf));
+            gp.type = props[i].type;
+            gp.value = buf;
+            gp.size = sizeof(buf);
+            errno = 0;
+            r = ioctl(fd, KGSL_IOCTL_DEVICE_GETPROPERTY, &gp);
+            if (r == 0) {
+                out_printf("prop %-18s ok size=%zu bytes=%02x%02x%02x%02x %02x%02x%02x%02x\n",
+                           props[i].name, gp.size, buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7]);
+            } else {
+                out_printf("prop %-18s ret=%d errno=%s\n", props[i].name, r, strerror(errno));
+            }
+        }
+    }
     close(fd);
     const char *paths[] = {
         "/sys/class/kgsl",

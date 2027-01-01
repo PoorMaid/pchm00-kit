@@ -125,3 +125,35 @@ Java_com_tyxy_pchm00kit_MainActivity_nativeExploit(JNIEnv *env, jobject thiz, ji
     out_init(0);
     return out_to_java(env);
 }
+
+JNIEXPORT jstring JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeAudit(JNIEnv *env, jobject thiz) {
+    out_init(0);
+    char *argv[] = { "audit", NULL };
+    cmd_audit(1, argv);
+    return out_to_java(env);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeTry(JNIEnv *env, jobject thiz, jint sec, jobject cb) {
+    if (g_cb) {
+        (*env)->DeleteGlobalRef(env, g_cb);
+        g_cb = NULL;
+    }
+    if (cb) {
+        g_cb = (*env)->NewGlobalRef(env, cb);
+        jclass cls = (*env)->GetObjectClass(env, cb);
+        g_onLog = (*env)->GetMethodID(env, cls, "onLog", "(Ljava/lang/String;)V");
+        (*env)->DeleteLocalRef(env, cls);
+    }
+    out_init(2);
+    out_set_sink(java_sink);
+    char rs[24];
+    snprintf(rs, sizeof(rs), "%d", (int)sec);
+    char *argv[] = { "try", rs, NULL };
+    cmd_try(2, argv);
+    out_flush();
+    out_set_sink(NULL);
+    out_init(0);
+    return out_to_java(env);
+}

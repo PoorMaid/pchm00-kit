@@ -13,6 +13,11 @@
     <string name="tag_kgsl">kgsl</string>
     <string name="tag_trigger">触发</string>
     <string name="sec_output">输出</string>
+    <string name="act_export">导出</string>
+    <string name="tag_audit">全向诊断</string>
+    <string name="tag_try">全向尝试</string>
+    <string name="perm_denied">没有存储权限，日志无法导出。点「申请权限」授权后即可一键导出到 Download 目录。</string>
+    <string name="perm_request">申请权限</string>
     <string name="act_copy">复制全部</string>
     <string name="act_clear">清空</string>
     <string name="hint_rounds">轮数</string>
