@@ -11,7 +11,6 @@ extern int g_busy;
 extern int g_pipe;
 
 static void rep(const char *fmt, ...) {
-    if (g_pipe < 0) return;
     char buf[600];
     va_list ap;
     va_start(ap, fmt);
@@ -19,6 +18,10 @@ static void rep(const char *fmt, ...) {
     va_end(ap);
     if (n <= 0) return;
     size_t len = (size_t)n < sizeof(buf) ? (size_t)n : sizeof(buf) - 1;
+    if (g_pipe < 0) {
+        out_printf("%s", buf);
+        return;
+    }
     size_t off = 0;
     while (off < len) {
         ssize_t w = write(g_pipe, buf + off, len - off);
@@ -370,11 +373,11 @@ static int audit_body(int argc, char **argv) {
     audit_ashmem();
     audit_aslr();
     audit_limits();
-    out_printf("--- 方向 7 · kgsl 全部 ioctl 编号盲扫（192 组，找真编号）---\n");
+    out_printf("--- 方向 7/10 · kgsl 全部 ioctl 编号盲扫（192 组，跑 12 秒，只报非 ENOTTY 的）---\n");
     task_kgsl_scan(12);
-    out_printf("--- 方向 8 · 内核地址泄漏面逐条读 ---\n");
+    out_printf("--- 方向 8/10 · 内核地址泄漏面逐条读 ---\n");
     task_leak_surface(1);
-    out_printf("--- 方向 9 · 设备节点读写面全扫 ---\n");
+    out_printf("--- 方向 9/10 · 设备节点读写面全扫 ---\n");
     task_dev_probe(1);
     task_sys_write(1);
     out_printf("--- 方向 10 · 已确认的 /proc · /sys 拒绝面 ---\n");
@@ -698,29 +701,42 @@ static void task_kgsl_scan(int sec) {
     int fd = open("/dev/kgsl-3d0", O_RDWR);
     if (fd < 0) { rep("    kgsl open errno=%d\n", errno); return; }
     unsigned char *buf = calloc(1, 4096);
-    long long t0 = (long long)time(NULL);
     long nonenotty = 0, enotty = 0, einval = 0, eperm = 0, efault = 0, other = 0;
+    int printed = 0;
     unsigned int dirs[2] = {1u, 3u};
     unsigned int szs[3] = {8u, 24u, 48u};
-    while (!g_stop && (long long)time(NULL) - t0 < sec) {
-        for (int d = 0; d < 2; d++) {
-            for (int z = 0; z < 3; z++) {
-                for (unsigned int nr = 0; nr <= 0x1f; nr++) {
-                    unsigned long cmd = ((unsigned long)dirs[d] << 30) | ((unsigned long)szs[z] << 16) | (0x09UL << 8) | nr;
-                    errno = 0;
-                    long r = ioctl(fd, cmd, buf);
-                    int e = errno;
-                    if (r == 0) { nonenotty++; rep("    hit cmd=0x%lx ret=0\n", cmd); }
-                    else if (e == ENOTTY) enotty++;
-                    else if (e == EINVAL) einval++;
-                    else if (e == EPERM || e == EACCES) eperm++;
-                    else if (e == EFAULT) efault++;
-                    else { other++; if (other < 12) rep("    odd cmd=0x%lx errno=%d\n", cmd, e); }
+    for (int d = 0; d < 2; d++) {
+        for (int z = 0; z < 3; z++) {
+            for (unsigned int nr = 0; nr <= 0x1f; nr++) {
+                unsigned long cmd = ((unsigned long)dirs[d] << 30) | ((unsigned long)szs[z] << 16) | (0x09UL << 8) | nr;
+                memset(buf, 0, 4096);
+                errno = 0;
+                long r = ioctl(fd, cmd, buf);
+                int e = errno;
+                if (r == 0) {
+                    nonenotty++;
+                    if (printed < 80) { rep("    HIT   cmd=0x%lx dir=%u size=%u nr=0x%x ret=0\n", cmd, dirs[d], szs[z], nr); printed++; }
+                } else if (e == ENOTTY) {
+                    enotty++;
+                } else if (e == EINVAL) {
+                    einval++;
+                    if (printed < 80) { rep("    EINVAL cmd=0x%lx dir=%u size=%u nr=0x%x\n", cmd, dirs[d], szs[z], nr); printed++; }
+                } else if (e == EPERM || e == EACCES) {
+                    eperm++;
+                    if (printed < 80) { rep("    EPERM cmd=0x%lx dir=%u size=%u nr=0x%x\n", cmd, dirs[d], szs[z], nr); printed++; }
+                } else if (e == EFAULT) {
+                    efault++;
+                    if (printed < 80) { rep("    EFAULT cmd=0x%lx dir=%u size=%u nr=0x%x\n", cmd, dirs[d], szs[z], nr); printed++; }
+                } else {
+                    other++;
+                    if (printed < 80) { rep("    ODD   cmd=0x%lx dir=%u size=%u nr=0x%x errno=%d\n", cmd, dirs[d], szs[z], nr, e); printed++; }
                 }
             }
         }
     }
-    rep("    kgsl_scan ok=%ld notty=%ld einval=%ld eperm=%ld efault=%ld other=%ld\n", nonenotty, enotty, einval, eperm, efault, other);
+    rep("    kgsl_scan total=192 ret0=%ld notty=%ld einval=%ld eperm=%ld efault=%ld other=%ld\n",
+        nonenotty, enotty, einval, eperm, efault, other);
+    if (enotty == 192) rep("    kgsl_scan 全 ENOTTY，说明编号族不是 0x09\\0...，下一版换 family 字节再扫\n");
     free(buf);
     close(fd);
 }
