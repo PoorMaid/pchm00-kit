@@ -55,6 +55,7 @@ javac -source 8 -target 8 -encoding UTF-8 \
     "$ROOT"/native/src/probe.c \
     "$ROOT"/native/src/trigger.c \
     "$ROOT"/native/src/exploit.c \
+    "$ROOT"/native/src/audit.c \
     "$ROOT"/native/src/jni.c \
     -I "$ROOT/native/include"
 
@@ -86,6 +87,10 @@ if [ ! -f "$KS" ]; then
         -dname "CN=PCHM00 Kit, O=Tyxy, C=CN" >/dev/null 2>&1
 fi
 
+if ! grep -q "全向诊断" "$OUT/lib/arm64-v8a/libpchm00kit.so"; then
+  echo "native module missing audit code, abort"
+  exit 1
+fi
 NAME=pchm00-kit-$VERSION-arm64-v8a
 java -jar "$BT/lib/apksigner.jar" sign \
     --ks "$KS" --ks-pass pass:kitpass --key-pass pass:kitpass \
