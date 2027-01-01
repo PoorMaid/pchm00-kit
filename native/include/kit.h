@@ -27,6 +27,9 @@ void out_init(int to_stdout);
 void out_printf(const char *fmt, ...);
 void out_reset(void);
 const char *out_take(void);
+void out_set_sink(void (*fn)(const char *, size_t));
+void out_flush(void);
+void exploit_stop(void);
 
 int cmd_probe(int argc, char **argv);
 int cmd_trigger(int argc, char **argv);

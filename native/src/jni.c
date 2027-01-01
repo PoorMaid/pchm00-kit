@@ -1,8 +1,35 @@
 #include "kit.h"
 #include <jni.h>
+#include <time.h>
+
+static JavaVM *g_vm = NULL;
+static jobject g_cb = NULL;
+static jmethodID g_onLog = NULL;
 
 static jstring out_to_java(JNIEnv *env) {
     return (*env)->NewStringUTF(env, out_take());
+}
+
+static void java_sink(const char *s, size_t n) {
+    if (!g_vm || !g_cb || !g_onLog) return;
+    JNIEnv *env = NULL;
+    int attached = 0;
+    if ((*g_vm)->GetEnv(g_vm, &env, JNI_VERSION_1_6) != JNI_OK) {
+        if ((*g_vm)->AttachCurrentThread(g_vm, (void **)&env, NULL) != JNI_OK) return;
+        attached = 1;
+    }
+    jstring js = (*env)->NewStringUTF(env, s);
+    if (js) {
+        (*env)->CallVoidMethod(env, g_cb, g_onLog, js);
+        (*env)->DeleteLocalRef(env, js);
+    }
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    if (attached) (*g_vm)->DetachCurrentThread(g_vm);
+}
+
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+    g_vm = vm;
+    return JNI_VERSION_1_6;
 }
 
 JNIEXPORT jstring JNICALL
@@ -66,12 +93,31 @@ Java_com_tyxy_pchm00kit_MainActivity_nativeEnvLine(JNIEnv *env, jobject thiz) {
     return (*env)->NewStringUTF(env, buf);
 }
 
+JNIEXPORT void JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeStop(JNIEnv *env, jobject thiz) {
+    exploit_stop();
+}
+
 JNIEXPORT jstring JNICALL
-Java_com_tyxy_pchm00kit_MainActivity_nativeExploit(JNIEnv *env, jobject thiz, jint rounds) {
-    out_init(0);
+Java_com_tyxy_pchm00kit_MainActivity_nativeExploit(JNIEnv *env, jobject thiz, jint rounds, jobject cb) {
+    if (g_cb) {
+        (*env)->DeleteGlobalRef(env, g_cb);
+        g_cb = NULL;
+    }
+    if (cb) {
+        g_cb = (*env)->NewGlobalRef(env, cb);
+        jclass cls = (*env)->GetObjectClass(env, cb);
+        g_onLog = (*env)->GetMethodID(env, cls, "onLog", "(Ljava/lang/String;)V");
+        (*env)->DeleteLocalRef(env, cls);
+    }
+    out_init(2);
+    out_set_sink(java_sink);
     char rs[24];
     snprintf(rs, sizeof(rs), "%d", (int)rounds);
     char *argv[] = { "exploit", rs, NULL };
     cmd_exploit(2, argv);
+    out_flush();
+    out_set_sink(NULL);
+    out_init(0);
     return out_to_java(env);
 }

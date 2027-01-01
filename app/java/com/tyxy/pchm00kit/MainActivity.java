@@ -31,15 +31,18 @@ public class MainActivity extends Activity {
 
     private native String nativeTrigger(int rounds, int pump, int conn);
 
-    private native String nativeExploit(int rounds);
+    private native String nativeExploit(int rounds, Object cb);
 
     private native String nativeEnvLine();
+
+    private native void nativeStop();
 
     private TextView logView;
     private TextView envView;
     private ScrollView scroll;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
+    private volatile boolean busy = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -76,6 +79,13 @@ public class MainActivity extends Activity {
                 runExploit();
             }
         });
+        findViewById(R.id.btn_stop).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                nativeStop();
+                Toast.makeText(MainActivity.this, "已请求停止", Toast.LENGTH_SHORT).show();
+            }
+        });
         findViewById(R.id.btn_copy).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -102,6 +112,16 @@ public class MainActivity extends Activity {
         }, "env").start();
     }
 
+    public void onLog(String s) {
+        final String t = s;
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                append(t);
+            }
+        });
+    }
+
     private void append(String s) {
         logView.append(s);
         scroll.post(new Runnable() {
@@ -119,7 +139,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "没有可复制的内容", Toast.LENGTH_SHORT).show();
             return;
         }
-        cm.setPrimaryClip(ClipData.newPlainText("pchm00", text));
+        cm.setPrimaryClip(ClipData.newPlainText("kitsune", text));
         Toast.makeText(this, "已复制 " + text.length() + " 字符", Toast.LENGTH_SHORT).show();
     }
 
@@ -150,6 +170,11 @@ public class MainActivity extends Activity {
     }
 
     private void runSection(final int which) {
+        if (busy) {
+            Toast.makeText(this, "上一次还在跑，先点停止", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        busy = true;
         logView.setText("");
         new Thread(new Runnable() {
             @Override
@@ -165,6 +190,7 @@ public class MainActivity extends Activity {
                 } else {
                     s = section(which);
                 }
+                busy = false;
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
@@ -185,6 +211,11 @@ public class MainActivity extends Activity {
     }
 
     private void runTrigger() {
+        if (busy) {
+            Toast.makeText(this, "上一次还在跑，先点停止", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        busy = true;
         final int rounds = readInt(R.id.in_rounds, 20000);
         final int pump = readInt(R.id.in_threads, 2);
         final int conn = readInt(R.id.in_conn, 2);
@@ -195,6 +226,7 @@ public class MainActivity extends Activity {
             public void run() {
                 final String s = nativeTrigger(rounds, pump, conn);
                 prefs.edit().putBoolean("running", false).apply();
+                busy = false;
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
@@ -206,18 +238,24 @@ public class MainActivity extends Activity {
     }
 
     private void runExploit() {
+        if (busy) {
+            Toast.makeText(this, "上一次还在跑，先点停止", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        busy = true;
         final int rounds = readInt(R.id.in_rounds, 20000);
         append("\n--- 利用测试 rounds=" + rounds + " ---\n");
         prefs.edit().putBoolean("running", true).apply();
         new Thread(new Runnable() {
             @Override
             public void run() {
-                final String s = nativeExploit(rounds);
+                nativeExploit(rounds, MainActivity.this);
                 prefs.edit().putBoolean("running", false).apply();
+                busy = false;
                 ui.post(new Runnable() {
                     @Override
                     public void run() {
-                        append(s);
+                        append("\n--- 本次结束 ---\n");
                     }
                 });
             }

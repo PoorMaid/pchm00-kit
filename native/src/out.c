@@ -4,6 +4,7 @@ static char *g_buf = NULL;
 static size_t g_len = 0;
 static size_t g_cap = 0;
 static int g_stdout = 1;
+static void (*g_sink)(const char *, size_t) = NULL;
 
 void out_init(int to_stdout) {
     g_stdout = to_stdout;
@@ -38,11 +39,28 @@ void out_printf(const char *fmt, ...) {
     va_end(ap);
     if (n <= 0) return;
     if ((size_t)n >= sizeof(tmp)) n = (int)sizeof(tmp) - 1;
-    if (g_stdout) {
+    if (g_stdout == 1) {
         fwrite(tmp, 1, (size_t)n, stdout);
         fflush(stdout);
-    } else {
-        out_append(tmp, (size_t)n);
+        return;
+    }
+    out_append(tmp, (size_t)n);
+    if (g_stdout == 2 && g_sink && strchr(g_buf, '\n')) {
+        g_sink(g_buf, g_len);
+        g_len = 0;
+        g_buf[0] = 0;
+    }
+}
+
+void out_set_sink(void (*fn)(const char *, size_t)) {
+    g_sink = fn;
+}
+
+void out_flush(void) {
+    if (g_stdout == 2 && g_sink && g_len > 0) {
+        g_sink(g_buf, g_len);
+        g_len = 0;
+        if (g_buf) g_buf[0] = 0;
     }
 }
 
