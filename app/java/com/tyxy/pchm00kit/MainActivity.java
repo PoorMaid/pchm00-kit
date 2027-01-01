@@ -61,6 +61,17 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private volatile boolean busy = false;
     private volatile boolean stopped = false;
+    private long runStart = 0;
+    private String runBase = "";
+    private final Runnable ticker = new Runnable() {
+        @Override
+        public void run() {
+            if (!busy) return;
+            long sec = (System.currentTimeMillis() - runStart) / 1000;
+            statusView.setText(runBase + " · 已用 " + sec + " 秒");
+            ui.postDelayed(this, 200);
+        }
+    };
     private final int[] actionIds = {
         R.id.btn_all, R.id.btn_try, R.id.btn_audit, R.id.btn_probe, R.id.btn_scan,
         R.id.btn_matrix, R.id.btn_binder, R.id.btn_kgsl, R.id.btn_trigger, R.id.btn_exploit
@@ -217,7 +228,11 @@ public class MainActivity extends Activity {
         }
         busy = true;
         stopped = false;
-        statusView.setText(status);
+        runBase = status;
+        runStart = System.currentTimeMillis();
+        ui.removeCallbacks(ticker);
+        statusView.setText(runBase + " · 已用 0 秒");
+        ui.postDelayed(ticker, 200);
         setButtons(false);
         logView.setText("");
         return true;
@@ -225,6 +240,7 @@ public class MainActivity extends Activity {
 
     private void leave(final String note) {
         busy = false;
+        ui.removeCallbacks(ticker);
         ui.post(new Runnable() {
             @Override
             public void run() {
@@ -247,6 +263,7 @@ public class MainActivity extends Activity {
     private void stopAll() {
         nativeStop();
         busy = false;
+        ui.removeCallbacks(ticker);
         stopped = true;
         prefs.edit().putBoolean("running", false).apply();
         setButtons(true);
@@ -355,7 +372,7 @@ public class MainActivity extends Activity {
     }
 
     private void runAudit() {
-        if (!enter("状态：正在跑诊断（十面加 binder 事务面，约 70 秒），点停止可中断")) return;
+        if (!enter("状态：正在跑诊断（十面 + binder 事务面），点停止可中断")) return;
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -401,7 +418,7 @@ public class MainActivity extends Activity {
     }
 
     private void runAll() {
-        if (!enter("状态：一键全跑中（先诊断再十三条链，约 6 分钟），点停止可中断")) return;
+        if (!enter("状态：一键全跑中（先诊断，再十三条链），点停止可中断")) return;
         prefs.edit().putBoolean("running", true).apply();
         new Thread(new Runnable() {
             @Override
