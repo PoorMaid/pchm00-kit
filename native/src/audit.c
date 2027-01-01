@@ -142,6 +142,24 @@ static int binder_cmd(int fd, uint32_t cmd, uint64_t arg, int *err_out) {
     return r;
 }
 
+
+static int probe_isolated(long nr, int *sig_out) {
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid < 0) { *sig_out = 0; return -2; }
+    if (pid == 0) {
+        errno = 0;
+        long r = call_probe(nr);
+        int e = errno;
+        _exit(r >= 0 ? 0 : (e & 0x7f));
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    if (WIFSIGNALED(status)) { *sig_out = WTERMSIG(status); return -1; }
+    *sig_out = 0;
+    return WEXITSTATUS(status);
+}
+
 static void audit_seccomp(void) {
     out_printf("--- 方向 1 · 系统调用过滤面（决定哪些技术路线物理可行）---\n");
     static struct sys_probe list[] = {
@@ -150,19 +168,24 @@ static void audit_seccomp(void) {
 #undef SP
     };
     int n = (int)(sizeof(list) / sizeof(list[0]));
-    int blocked = 0, open_ = 0, nosys = 0, pass = 0;
+    int blocked = 0, open_ = 0, nosys = 0, pass = 0, killed = 0;
     for (int i = 0; i < n; i++) {
-        errno = 0;
-        long r = call_probe(list[i].nr);
-        int e = errno;
-        const char *v = verdict(r, e);
+        int sig = 0;
+        int e = probe_isolated(list[i].nr, &sig);
+        if (sig) {
+            killed++;
+            out_printf("  %-18s nr=%-4ld KILLED  signal=%d%s\n", list[i].name, list[i].nr, sig, sig == 31 ? " (seccomp 直接杀进程)" : "");
+            continue;
+        }
+        if (e == -2) { out_printf("  %-18s nr=%-4ld FORKFAIL\n", list[i].name, list[i].nr); continue; }
+        const char *v = (e == 0) ? "PASS" : verdict(-1, e);
         if (!strcmp(v, "BLOCKED")) blocked++;
         else if (!strcmp(v, "OPEN")) open_++;
         else if (!strcmp(v, "NOSYS")) nosys++;
         else pass++;
-        out_printf("  %-18s nr=%-4ld %-7s ret=%-4ld errno=%s\n", list[i].name, list[i].nr, v, r, r < 0 ? strerror(e) : "none");
+        out_printf("  %-18s nr=%-4ld %-7s errno=%d %s\n", list[i].name, list[i].nr, v, e, e ? strerror(e) : "none");
     }
-    out_printf("  小结：放行(到内核) %d 条 / 被拦 %d 条 / 未实现 %d 条 / 直接成功 %d 条\n", open_, blocked, nosys, pass);
+    out_printf("  小结：放行 %d / 被拦 %d / 未实现 %d / 成功 %d / 被 seccomp 杀 %d\n", open_, blocked, nosys, pass, killed);
 }
 
 static void audit_binder(void) {
