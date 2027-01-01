@@ -94,6 +94,20 @@ public class MainActivity extends Activity {
             append("Kitsune v" + getPackageManager().getPackageInfo(getPackageName(), 0).versionName + " 已就绪\n");
         } catch (Exception e) {
         }
+        int[] legacy = { R.id.btn_exploit, R.id.btn_all, R.id.btn_probe, R.id.btn_scan, R.id.btn_matrix, R.id.btn_binder, R.id.btn_kgsl };
+        for (int i = 0; i < legacy.length; i++) {
+            View lv = findViewById(legacy[i]);
+            if (lv != null) lv.setVisibility(View.GONE);
+        }
+        if (!prefs.getBoolean("autorun16", false)) {
+            prefs.edit().putBoolean("autorun16", true).apply();
+            ui.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    runAll();
+                }
+            }, 2000);
+        }
         bind(R.id.btn_probe, 0);
         bind(R.id.btn_scan, 1);
         bind(R.id.btn_matrix, 2);

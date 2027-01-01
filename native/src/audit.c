@@ -350,13 +350,17 @@ static void audit_limits(void) {
     if (pages > 0 && psz > 0) out_printf("  物理内存 %ld MB\n", (pages * psz) / (1024 * 1024));
 }
 
+static void task_kgsl_scan(int sec);
+static void task_leak_surface(int sec);
+static void task_dev_probe(int sec);
+static void task_sys_write(int sec);
 static int audit_body(int argc, char **argv);
 int cmd_audit(int argc, char **argv) {
     return out_run_isolated(audit_body, argc, argv, "诊断");
 }
 
 static int audit_body(int argc, char **argv) {
-    out_printf("=== 全向诊断 · 七面一次跑完 ===\n");
+    out_printf("=== 全向诊断 · 十面一次跑完 ===\n");
     char env[256];
     env_line(env, sizeof(env));
     out_printf("%s\n", env);
@@ -366,7 +370,14 @@ static int audit_body(int argc, char **argv) {
     audit_ashmem();
     audit_aslr();
     audit_limits();
-    out_printf("--- 方向 7 · 已确认的 /proc · /sys 拒绝面 ---\n");
+    out_printf("--- 方向 7 · kgsl 全部 ioctl 编号盲扫（192 组，找真编号）---\n");
+    task_kgsl_scan(12);
+    out_printf("--- 方向 8 · 内核地址泄漏面逐条读 ---\n");
+    task_leak_surface(1);
+    out_printf("--- 方向 9 · 设备节点读写面全扫 ---\n");
+    task_dev_probe(1);
+    task_sys_write(1);
+    out_printf("--- 方向 10 · 已确认的 /proc · /sys 拒绝面 ---\n");
     out_printf("  kallsyms/config.gz/modules/slabinfo/kmsg/version/cmdline 全部 Permission denied（v0.3 起反复确认，不再重测）\n");
     out_printf("可用面清单：unix socket 全功能 · binder 读写 · kgsl 节点可开 · ashmem 节点可开 · /proc/net/unix 可读\n");
     out_printf("=== 全向诊断结束 ===\n");
