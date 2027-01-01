@@ -5,11 +5,11 @@
 
 ## 下载（每个版本都单独发一个 Release，APK 在资产里）
 
-最新版：**v2.0.0**
+最新版：**v2.1.0**
 
-- Release 页面：https://github.com/PoorMaid/pchm00-kit/releases/tag/v2.0.0
-- 直接下 APK：https://github.com/PoorMaid/pchm00-kit/releases/download/v2.0.0/pchm00-kit-2.0.0-arm64-v8a.apk
-- 直接下 zip：https://github.com/PoorMaid/pchm00-kit/releases/download/v2.0.0/pchm00-kit-2.0.0-arm64-v8a.zip
+- Release 页面：https://github.com/PoorMaid/pchm00-kit/releases/tag/v2.1.0
+- 直接下 APK：https://github.com/PoorMaid/pchm00-kit/releases/download/v2.1.0/pchm00-kit-2.1.0-arm64-v8a.apk
+- 直接下 zip：https://github.com/PoorMaid/pchm00-kit/releases/download/v2.1.0/pchm00-kit-2.1.0-arm64-v8a.zip
 - 全部版本：https://github.com/PoorMaid/pchm00-kit/releases
 
 ## 版本表
@@ -38,6 +38,7 @@
 | v1.8.0 | 修诊断静默：方向 7/8/9 在隔离子进程里走 rep 写空管道，全部无输出；rep 改为无管道时回落 out_printf；kgsl 盲扫改单轮 192 组并逐条打印 HIT/EINVAL/EPERM/EFAULT 与总计 |
 | v1.9.0 | 修输出截断（长输出被 2048 字节上限吃掉，导致方向 9 整段与标题丢失、尾部串码）；加 kgsl 每条命令按 4..256 字节扫尺寸，逐段打印 ENOTTY/EINVAL/OK 变点，直接给出真实结构体大小 |
 | v2.0.0 | 修链间停止标志串味：每条链结束后 g_stop 保持 1，导致 T9~T13 全部空转（perf/binder 开合/ashmem 宽尺寸/泄漏面/节点扫描在十三条链里从未真正跑过）；每条链前强制清零；新增方向 7c 按 AOSP 结构体真调用 kgsl（建/切/销上下文、waittimestamp、issueibcmds） |
+| v2.1.0 | 诊断按钮提到首行直接可见（原先藏在横向滑动条目最右端，720 宽屏外，等于看不见）；删掉「开始利用测试」这条早已失效的文案；kgsl 与 perf 两面据 v2.0.0 数据正式判定为死路；新增方向 11 binder 事务面真发（空事务、大 code、FDA 伪 fd 数、内核区指针、offset 越界、零长带偏移、1MB 空载荷、3 秒敌对事务风暴） |
 
 ## 结构
 

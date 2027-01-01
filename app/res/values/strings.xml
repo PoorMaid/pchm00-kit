@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kitsune</string>
-    <string name="status_idle">状态：空闲，点上面任意按钮开始</string>
+    <string name="status_idle">状态：空闲。点「诊断」只跑十面体检，点「一键全跑」体检加十三条链</string>
     <string name="subtitle">PCHM00 · SM6125 · kernel 4.14.98</string>
     <string name="env_pending">读取设备状态…</string>
     <string name="act_exploit">开始利用测试</string>
+    <string name="act_audit">诊断</string>
     <string name="act_all">一键全跑</string>
     <string name="act_stop">停止</string>
     <string name="tag_probe">环境</string>
@@ -27,5 +28,5 @@
     <string name="hint_sec">秒</string>
     <string name="hint_workers">线程</string>
     <string name="hint_dlen">数据长度</string>
-    <string name="log_ready">就绪。点「开始利用测试」跑第二阶段，输出会实时滚出来。\n</string>
+    <string name="log_ready">就绪。左上「诊断」约 60 秒出全部体检结果，「一键全跑」再加 260 秒跑完十三条链与 binder 事务面，输出实时滚出。\n</string>
 </resources>

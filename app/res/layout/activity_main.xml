@@ -78,12 +78,24 @@
             android:textStyle="bold"/>
 
         <Button
+            android:id="@+id/btn_audit"
+            style="@style/Pill"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1.1"
+            android:background="@drawable/bg_primary"
+            android:text="@string/act_audit"
+            android:textColor="#04141C"
+            android:textSize="15sp"
+            android:textStyle="bold"/>
+
+        <Button
             android:id="@+id/btn_all"
             style="@style/Pill"
             android:layout_width="0dp"
             android:layout_height="48dp"
             android:layout_marginLeft="10dp"
-            android:layout_weight="1"
+            android:layout_weight="1.3"
             android:text="@string/act_all"/>
 
         <Button
@@ -149,15 +161,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="8dp"
                 android:text="@string/tag_kgsl"/>
-
-            <Button
-                android:id="@+id/btn_audit"
-                style="@style/Pill"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="8dp"
-                android:text="@string/tag_audit"
-                android:textColor="@color/cyan"/>
 
             <Button
                 android:id="@+id/btn_try"

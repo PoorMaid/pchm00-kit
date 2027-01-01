@@ -355,7 +355,7 @@ public class MainActivity extends Activity {
     }
 
     private void runAudit() {
-        if (!enter("状态：正在跑诊断（十面，约 1 分钟），点停止可中断")) return;
+        if (!enter("状态：正在跑诊断（十面加 binder 事务面，约 70 秒），点停止可中断")) return;
         new Thread(new Runnable() {
             @Override
             public void run() {
