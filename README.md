@@ -5,11 +5,11 @@
 
 ## 下载（每个版本都单独发一个 Release，APK 在资产里）
 
-最新版：**v2.2.0**
+最新版：**v2.3.0**
 
-- Release 页面：https://github.com/PoorMaid/pchm00-kit/releases/tag/v2.2.0
-- 直接下 APK：https://github.com/PoorMaid/pchm00-kit/releases/download/v2.2.0/pchm00-kit-2.2.0-arm64-v8a.apk
-- 直接下 zip：https://github.com/PoorMaid/pchm00-kit/releases/download/v2.2.0/pchm00-kit-2.2.0-arm64-v8a.zip
+- Release 页面：https://github.com/PoorMaid/pchm00-kit/releases/tag/v2.3.0
+- 直接下 APK：https://github.com/PoorMaid/pchm00-kit/releases/download/v2.2.0/pchm00-kit-2.3.0-arm64-v8a.apk
+- 直接下 zip：https://github.com/PoorMaid/pchm00-kit/releases/download/v2.2.0/pchm00-kit-2.3.0-arm64-v8a.zip
 - 全部版本：https://github.com/PoorMaid/pchm00-kit/releases
 
 ## 版本表
