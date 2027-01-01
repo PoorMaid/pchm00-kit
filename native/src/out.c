@@ -1,4 +1,6 @@
 #include "kit.h"
+#include <sys/wait.h>
+#include <unistd.h>
 
 static char *g_buf = NULL;
 static size_t g_len = 0;
@@ -66,4 +68,65 @@ void out_flush(void) {
 
 const char *out_take(void) {
     return g_buf ? g_buf : "";
+}
+
+
+int g_busy = 0;
+
+int out_run_isolated(int (*fn)(int, char **), int argc, char **argv, const char *tag) {
+    if (__sync_lock_test_and_set(&g_busy, 1)) {
+        out_init(0);
+        out_printf("上一次还在跑，等它结束或点停止\n");
+        out_flush();
+        __sync_lock_release(&g_busy);
+        return 0;
+    }
+    int pfd[2];
+    if (pipe(pfd) != 0) {
+        __sync_lock_release(&g_busy);
+        return 0;
+    }
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pfd[0]);
+        close(pfd[1]);
+        __sync_lock_release(&g_busy);
+        return 0;
+    }
+    if (pid == 0) {
+        close(pfd[0]);
+        dup2(pfd[1], 1);
+        close(pfd[1]);
+        out_init(1);
+        int r = fn(argc, argv);
+        fflush(stdout);
+        _exit(r);
+    }
+    close(pfd[1]);
+    if (tag) out_printf("[%s] 隔离进程 pid=%d\n", tag, (int)pid);
+    char buf[4096];
+    for (;;) {
+        ssize_t n = read(pfd[0], buf, sizeof(buf) - 1);
+        if (n <= 0) break;
+        buf[n] = 0;
+        out_printf("%s", buf);
+    }
+    close(pfd[0]);
+    int status = 0;
+    waitpid(pid, &status, 0);
+    if (WIFSIGNALED(status)) {
+        out_printf("!!! 内核交互把隔离进程打崩了，信号 %d，位置在上面最后一行\n", WTERMSIG(status));
+        out_printf("!!! 界面进程仍存活，这条就是崩溃点，不用重装\n");
+    }
+    __sync_lock_release(&g_busy);
+    return 0;
+}
+
+void out_busy_release(void) {
+    __sync_lock_release(&g_busy);
+}
+
+int out_busy(void) {
+    return g_busy;
 }

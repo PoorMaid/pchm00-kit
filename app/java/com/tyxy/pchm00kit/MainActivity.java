@@ -90,14 +90,9 @@ public class MainActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, 1);
         }
-        if (!prefs.getBoolean("autorun12", false)) {
-            prefs.edit().putBoolean("autorun12", true).apply();
-            ui.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    runAll();
-                }
-            }, 1500);
+        try {
+            append("Kitsune v" + getPackageManager().getPackageInfo(getPackageName(), 0).versionName + " 已就绪\n");
+        } catch (Exception e) {
         }
         bind(R.id.btn_probe, 0);
         bind(R.id.btn_scan, 1);
@@ -252,12 +247,7 @@ public class MainActivity extends Activity {
             public void run() {
                 final String s;
                 if (which == 5) {
-                    StringBuilder sb = new StringBuilder();
-                    for (int i = 0; i < 5; i++) {
-                        sb.append("===== section ").append(i + 1).append(" =====\n");
-                        sb.append(section(i)).append("\n");
-                    }
-                    s = sb.toString();
+                    s = nativeAudit();
                 } else {
                     s = section(which);
                 }
@@ -309,7 +299,10 @@ public class MainActivity extends Activity {
     }
 
     private void runAll() {
-        if (busy) return;
+        if (busy) {
+            Toast.makeText(this, "上一次还在跑，先点停止", Toast.LENGTH_SHORT).show();
+            return;
+        }
         busy = true;
         logView.setText("");
         prefs.edit().putBoolean("running", true).apply();

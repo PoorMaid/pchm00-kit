@@ -40,6 +40,9 @@ int cmd_kgsl(int argc, char **argv);
 int cmd_exploit(int argc, char **argv);
 int cmd_audit(int argc, char **argv);
 int cmd_try(int argc, char **argv);
+int out_run_isolated(int (*fn)(int, char **), int argc, char **argv, const char *tag);
+void out_busy_release(void);
+int out_busy(void);
 void env_line(char *dst, size_t n);
 
 #endif

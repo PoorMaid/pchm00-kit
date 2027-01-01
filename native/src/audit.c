@@ -7,6 +7,7 @@
 #include <time.h>
 
 extern volatile int g_stop;
+extern int g_busy;
 extern int g_pipe;
 
 static void rep(const char *fmt, ...) {
@@ -306,7 +307,12 @@ static void audit_limits(void) {
     if (pages > 0 && psz > 0) out_printf("  物理内存 %ld MB\n", (pages * psz) / (1024 * 1024));
 }
 
+static int audit_body(int argc, char **argv);
 int cmd_audit(int argc, char **argv) {
+    return out_run_isolated(audit_body, argc, argv, "诊断");
+}
+
+static int audit_body(int argc, char **argv) {
     out_printf("=== 全向诊断 · 七面一次跑完 ===\n");
     char env[256];
     env_line(env, sizeof(env));
@@ -835,6 +841,10 @@ static void task_sys_write(int sec) {
 }
 
 int cmd_try(int argc, char **argv) {
+    if (__sync_lock_test_and_set(&g_busy, 1)) {
+        out_printf("上一次还在跑，等它结束或点停止\n");
+        return 0;
+    }
     int sec = (argc > 1) ? atoi(argv[1]) : 60;
     if (sec < 20) sec = 60;
     if (sec > 600) sec = 600;
@@ -971,5 +981,6 @@ int cmd_try(int argc, char **argv) {
     }
     out_printf("uid_after=%d\n", (int)getuid());
     out_printf("alive\n");
+    __sync_lock_release(&g_busy);
     return 0;
 }
