@@ -203,14 +203,22 @@ static void audit_kgsl(void) {
     }
     uint32_t ver[4];
     memset(ver, 0, sizeof(ver));
-    if (ioctl(fd, 0xC0100900UL, ver) == 0) {
-        out_printf("  GET_VERSION drv=%u.%u dev=%u.%u\n", ver[0], ver[1], ver[2], ver[3]);
-    } else {
-        out_printf("  GET_VERSION 失败: %s\n", strerror(errno));
+    unsigned long verl_cmds[3] = { 0xC0100900UL, 0x80040900UL, 0x80080904UL };
+    for (int vi = 0; vi < 3; vi++) {
+        memset(ver, 0, sizeof(ver));
+        if (ioctl(fd, verl_cmds[vi], ver) == 0) {
+            out_printf("  GET_VERSION[0x%08lx] drv=%u.%u dev=%u.%u\n", verl_cmds[vi], ver[0], ver[1], ver[2], ver[3]);
+        } else {
+            out_printf("  GET_VERSION[0x%08lx] 失败: %s\n", verl_cmds[vi], strerror(errno));
+        }
     }
     unsigned int flags = 0;
-    if (ioctl(fd, 0x80040901UL, &flags) == 0) out_printf("  GET_FLAGS 0x%08x\n", flags);
-    else out_printf("  GET_FLAGS 失败: %s\n", strerror(errno));
+    unsigned long flag_cmds[3] = { 0x80040901UL, 0x8004091fUL, 0xC004091fUL };
+    for (int fi = 0; fi < 3; fi++) {
+        flags = 0;
+        if (ioctl(fd, flag_cmds[fi], &flags) == 0) out_printf("  GET_FLAGS[0x%08lx] 0x%08x\n", flag_cmds[fi], flags);
+        else out_printf("  GET_FLAGS[0x%08lx] 失败: %s\n", flag_cmds[fi], strerror(errno));
+    }
     static const unsigned int types[] = { 1, 6, 7, 8, 9, 12, 13, 14, 15, 16, 17, 18 };
     for (int i = 0; i < (int)(sizeof(types) / sizeof(types[0])); i++) {
         struct {

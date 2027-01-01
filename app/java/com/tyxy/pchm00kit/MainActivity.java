@@ -90,6 +90,15 @@ public class MainActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, 1);
         }
+        if (!prefs.getBoolean("autorun12", false)) {
+            prefs.edit().putBoolean("autorun12", true).apply();
+            ui.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    runAll();
+                }
+            }, 1500);
+        }
         bind(R.id.btn_probe, 0);
         bind(R.id.btn_scan, 1);
         bind(R.id.btn_matrix, 2);
@@ -297,6 +306,36 @@ public class MainActivity extends Activity {
                 });
             }
         }, "trigger").start();
+    }
+
+    private void runAll() {
+        if (busy) return;
+        busy = true;
+        logView.setText("");
+        prefs.edit().putBoolean("running", true).apply();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String a = nativeAudit();
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        append(a);
+                    }
+                });
+                int sec = 260;
+                nativeTry(sec, MainActivity.this);
+                prefs.edit().putBoolean("running", false).apply();
+                busy = false;
+                ui.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        append("\n--- 全部结束，正在导出 ---\n");
+                        exportLog();
+                    }
+                });
+            }
+        }, "allrun").start();
     }
 
     private void runAudit() {
