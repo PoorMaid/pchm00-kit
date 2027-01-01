@@ -13,6 +13,7 @@
 | v0.1.2 | 版本号改为单调递增（ci/vcode.txt）；探测补 CapEff / kallsyms / /proc/net/unix / 设备 open 权限；触发补 errno 分类统计 |
 | v0.2.0 | 触发加入 connect 竞态线程（抽象 unix socket 反复 bind/listen/connect）；按轮采样 /proc/net/unix 计数；界面记忆"上次是否异常终止"；探测补 kgsl sysfs 面 |
 | v0.3.0 | 改为分面诊断台：①全量环境 ②/dev 节点扫描 ③路径访问矩阵 ④binder 面 ⑤kgsl 面 ⑥触发 ⑦一键全跑，一次采集全部证据 |
+| v0.8.0 | 利用测试换第四阶段：MSG_PEEK 从自引用垃圾环里取 fd 后 close 两端触发 gc，再用该 fd 做 getsockname/close 判定是否已被释放（CVE-2021-0920 的 MSG_PEEK 形态）；新增 touch_ok/touch_bad/peekfail 分类计数 |
 | v0.7.0 | 全新狐狸图标（透明素材 + 径向渐变底 + 自适应前景，方/圆两套 5 密度）；利用测试重写为第三阶段：垃圾环 close 触发 unix_gc 与 inflight SCM_RIGHTS 插入真竞争，fork 子进程隔离 + 父进程管道实时推流 + 崩溃信号判定；秒数/线程/数据长度可调；修掉上版 join 卡死与连接风暴无意义轮转 |
 | v0.6.0 | 改名 Kitsune、圆角动漫狐狸自适应图标；利用测试改为实时流式输出（JNI 回调逐行推 UI）+ 停止按钮 + 并发互斥；监听端唯一命名并重试 8 次，解决 `Address already in use`；binder 读缓冲改堆内存（mmap 只读导致 EFAULT） |
 | v0.5.0 | binder 写通道打通（write_consumed=4 证实 BC 命令被内核接受），enter/exit 改为纯写、另测纯读；利用测试升到第二阶段：真实监听端 + 3 线程 connect 风暴 + 512 个自引用 in-flight 环 + 同 CPU 对齐 + 峰值统计 |
