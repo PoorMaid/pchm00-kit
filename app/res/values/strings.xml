@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kitsune</string>
+    <string name="status_idle">状态：空闲，点上面任意按钮开始</string>
     <string name="subtitle">PCHM00 · SM6125 · kernel 4.14.98</string>
     <string name="env_pending">读取设备状态…</string>
     <string name="act_exploit">开始利用测试</string>

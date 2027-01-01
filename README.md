@@ -5,11 +5,11 @@
 
 ## 下载（每个版本都单独发一个 Release，APK 在资产里）
 
-最新版：**v1.6.0**
+最新版：**v1.7.0**
 
-- Release 页面：https://github.com/PoorMaid/pchm00-kit/releases/tag/v1.6.0
-- 直接下 APK：https://github.com/PoorMaid/pchm00-kit/releases/download/v1.6.0/pchm00-kit-1.6.0-arm64-v8a.apk
-- 直接下 zip：https://github.com/PoorMaid/pchm00-kit/releases/download/v1.6.0/pchm00-kit-1.6.0-arm64-v8a.zip
+- Release 页面：https://github.com/PoorMaid/pchm00-kit/releases/tag/v1.7.0
+- 直接下 APK：https://github.com/PoorMaid/pchm00-kit/releases/download/v1.7.0/pchm00-kit-1.7.0-arm64-v8a.apk
+- 直接下 zip：https://github.com/PoorMaid/pchm00-kit/releases/download/v1.7.0/pchm00-kit-1.7.0-arm64-v8a.zip
 - 全部版本：https://github.com/PoorMaid/pchm00-kit/releases
 
 ## 版本表
@@ -34,6 +34,7 @@
 | v1.4.0 | 每条 syscall 单独 fork 探测，seccomp 的 KILL 不再腰斩整轮诊断；Release 附独立 APK |
 | v1.5.0 | 修正 binder write_size（按命令 4/8/16 字节）；修正 ashmem ioctl 编号；kgsl 版本号多写法 |
 | v1.6.0 | 诊断扩到十面：并入 kgsl 192 组 ioctl 盲扫、内核地址泄漏面、设备节点与 sysctl 全扫；隐藏旧按钮；启动自动全跑 |
+| v1.7.0 | 修死锁：停止按钮真正杀掉原生子进程并释放忙锁；忙锁错误释放他锁的 bug 修掉；Java 侧状态与按钮联动；提示文案改为“当前任务还在跑”；取消启动自动全跑，改为一键全跑；构建时自动写入版本名与 versionCode |
 
 ## 结构
 

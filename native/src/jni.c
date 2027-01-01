@@ -95,7 +95,12 @@ Java_com_tyxy_pchm00kit_MainActivity_nativeEnvLine(JNIEnv *env, jobject thiz) {
 
 JNIEXPORT void JNICALL
 Java_com_tyxy_pchm00kit_MainActivity_nativeStop(JNIEnv *env, jobject thiz) {
-    exploit_stop();
+    out_abort_all();
+}
+
+JNIEXPORT jint JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeBusy(JNIEnv *env, jobject thiz) {
+    return out_busy();
 }
 
 JNIEXPORT jstring JNICALL

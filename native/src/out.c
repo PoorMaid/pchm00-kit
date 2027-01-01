@@ -1,6 +1,6 @@
 #include "kit.h"
+#include <signal.h>
 #include <sys/wait.h>
-#include <unistd.h>
 
 static char *g_buf = NULL;
 static size_t g_len = 0;
@@ -70,25 +70,46 @@ const char *out_take(void) {
     return g_buf ? g_buf : "";
 }
 
-
 int g_busy = 0;
+volatile int g_abort = 0;
+static volatile pid_t g_child = 0;
+
+void out_abort_all(void) {
+    g_abort = 1;
+    exploit_stop();
+    pid_t p = g_child;
+    if (p > 0) kill(p, SIGKILL);
+}
+
+int out_child_alive(void) {
+    return g_child > 0;
+}
+
+static void drain_fd(int fd) {
+    char buf[4096];
+    for (;;) {
+        ssize_t n = read(fd, buf, sizeof(buf) - 1);
+        if (n <= 0) return;
+        buf[n] = 0;
+        out_printf("%s", buf);
+    }
+}
 
 int out_run_isolated(int (*fn)(int, char **), int argc, char **argv, const char *tag) {
     if (__sync_lock_test_and_set(&g_busy, 1)) {
-        out_init(0);
-        out_printf("上一次还在跑，等它结束或点停止\n");
-        out_flush();
-        __sync_lock_release(&g_busy);
         return 0;
     }
+    g_abort = 0;
     int pfd[2];
     if (pipe(pfd) != 0) {
+        out_printf("pipe failed: %s\n", strerror(errno));
         __sync_lock_release(&g_busy);
         return 0;
     }
     fflush(stdout);
     pid_t pid = fork();
     if (pid < 0) {
+        out_printf("fork failed: %s\n", strerror(errno));
         close(pfd[0]);
         close(pfd[1]);
         __sync_lock_release(&g_busy);
@@ -103,19 +124,36 @@ int out_run_isolated(int (*fn)(int, char **), int argc, char **argv, const char 
         fflush(stdout);
         _exit(r);
     }
+    g_child = pid;
     close(pfd[1]);
+    fcntl(pfd[0], F_SETFL, fcntl(pfd[0], F_GETFL) | O_NONBLOCK);
     if (tag) out_printf("[%s] 隔离进程 pid=%d\n", tag, (int)pid);
-    char buf[4096];
-    for (;;) {
-        ssize_t n = read(pfd[0], buf, sizeof(buf) - 1);
-        if (n <= 0) break;
-        buf[n] = 0;
-        out_printf("%s", buf);
-    }
-    close(pfd[0]);
     int status = 0;
-    waitpid(pid, &status, 0);
-    if (WIFSIGNALED(status)) {
+    int reaped = 0;
+    int killed = 0;
+    while (!reaped) {
+        drain_fd(pfd[0]);
+        if (g_abort && !killed) {
+            kill(pid, SIGKILL);
+            killed = 1;
+        }
+        pid_t w = waitpid(pid, &status, WNOHANG);
+        if (w == pid) {
+            reaped = 1;
+            break;
+        }
+        if (w < 0 && errno != EINTR) {
+            reaped = 1;
+            break;
+        }
+        usleep(20000);
+    }
+    drain_fd(pfd[0]);
+    close(pfd[0]);
+    g_child = 0;
+    if (killed) {
+        out_printf("已按停止中断，隔离进程已回收\n");
+    } else if (WIFSIGNALED(status)) {
         out_printf("!!! 内核交互把隔离进程打崩了，信号 %d，位置在上面最后一行\n", WTERMSIG(status));
         out_printf("!!! 界面进程仍存活，这条就是崩溃点，不用重装\n");
     }

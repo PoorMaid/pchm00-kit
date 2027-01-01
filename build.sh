@@ -11,12 +11,20 @@ OUT=$ROOT/build
 
 rm -rf "$OUT"
 mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/lib/arm64-v8a"
+python3 - "$ROOT/app/AndroidManifest.xml" "$OUT/android.manifest.xml" "${VERSION:-1.7.0}" "$(cat "$ROOT/ci/vcode.txt")" <<'PY2'
+import re, sys
+src, dst, ver, code = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+s = open(src, encoding="utf-8").read()
+s = re.sub(r'android:versionCode="[^"]*"', 'android:versionCode="' + code + '"', s, count=1)
+s = re.sub(r'android:versionName="[^"]*"', 'android:versionName="' + ver + '"', s, count=1)
+open(dst, "w", encoding="utf-8").write(s)
+PY2
 
 "$BT/aapt2" compile --dir "$ROOT/app/res" -o "$OUT/res.zip"
 
 "$BT/aapt2" link -o "$OUT/base.apk" \
     -I "$PLAT/android.jar" \
-    --manifest "$ROOT/app/AndroidManifest.xml" \
+    --manifest "$OUT/android.manifest.xml" \
     "$OUT/res.zip" \
     --auto-add-overlay \
     --java "$OUT/gen" \

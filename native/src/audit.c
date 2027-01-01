@@ -896,7 +896,7 @@ static void task_sys_write(int sec) {
 
 int cmd_try(int argc, char **argv) {
     if (__sync_lock_test_and_set(&g_busy, 1)) {
-        out_printf("上一次还在跑，等它结束或点停止\n");
+        out_printf("当前任务还在跑，不是上一版残留，点停止可中断\n");
         return 0;
     }
     int sec = (argc > 1) ? atoi(argv[1]) : 60;
@@ -905,6 +905,7 @@ int cmd_try(int argc, char **argv) {
     int per = sec / 13;
     if (per < 2) per = 2;
     g_stop = 0;
+    g_abort = 0;
 
     out_printf("=== 全向尝试 · 十三条链一次跑完（全部隔离在子进程）===\n");
     out_printf("T1 af_unix 垃圾环 close 风暴 + SCM_RIGHTS 插入\n");
@@ -925,6 +926,7 @@ int cmd_try(int argc, char **argv) {
     int pfd[2];
     if (pipe(pfd) != 0) {
         out_printf("pipe failed: %s\n", strerror(errno));
+        __sync_lock_release(&g_busy);
         return 0;
     }
     fflush(stdout);
@@ -933,6 +935,7 @@ int cmd_try(int argc, char **argv) {
         out_printf("fork failed: %s\n", strerror(errno));
         close(pfd[0]);
         close(pfd[1]);
+        __sync_lock_release(&g_busy);
         return 0;
     }
     if (pid == 0) {
@@ -1009,7 +1012,7 @@ int cmd_try(int argc, char **argv) {
         pid_t w = waitpid(pid, &status, WNOHANG);
         if (w == pid) {
             done = 1;
-        } else if (g_stop && !killed) {
+        } else if ((g_stop || g_abort) && !killed) {
             kill(pid, SIGKILL);
             killed = 1;
             waitpid(pid, &status, 0);

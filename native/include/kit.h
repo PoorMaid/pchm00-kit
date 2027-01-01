@@ -43,6 +43,9 @@ int cmd_try(int argc, char **argv);
 int out_run_isolated(int (*fn)(int, char **), int argc, char **argv, const char *tag);
 void out_busy_release(void);
 int out_busy(void);
+void out_abort_all(void);
+int out_child_alive(void);
+extern volatile int g_abort;
 void env_line(char *dst, size_t n);
 
 #endif
