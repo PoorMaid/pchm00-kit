@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
 
     private native String nativeTrigger(int rounds, int pump, int conn);
 
-    private native String nativeExploit(int rounds, Object cb);
+    private native String nativeExploit(int sec, int threads, int dlen, Object cb);
 
     private native String nativeEnvLine();
 
@@ -243,13 +243,15 @@ public class MainActivity extends Activity {
             return;
         }
         busy = true;
-        final int rounds = readInt(R.id.in_rounds, 20000);
-        append("\n--- 利用测试 rounds=" + rounds + " ---\n");
+        final int sec = readInt(R.id.in_sec, 60);
+        final int workers = readInt(R.id.in_workers, 9);
+        final int dlen = readInt(R.id.in_dlen, 256);
+        append("\n--- 利用测试 秒=" + sec + " 线程=" + workers + " 长度=" + dlen + " ---\n");
         prefs.edit().putBoolean("running", true).apply();
         new Thread(new Runnable() {
             @Override
             public void run() {
-                nativeExploit(rounds, MainActivity.this);
+                nativeExploit(sec, workers, dlen, MainActivity.this);
                 prefs.edit().putBoolean("running", false).apply();
                 busy = false;
                 ui.post(new Runnable() {

@@ -99,7 +99,7 @@ Java_com_tyxy_pchm00kit_MainActivity_nativeStop(JNIEnv *env, jobject thiz) {
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_tyxy_pchm00kit_MainActivity_nativeExploit(JNIEnv *env, jobject thiz, jint rounds, jobject cb) {
+Java_com_tyxy_pchm00kit_MainActivity_nativeExploit(JNIEnv *env, jobject thiz, jint sec, jint threads, jint dlen, jobject cb) {
     if (g_cb) {
         (*env)->DeleteGlobalRef(env, g_cb);
         g_cb = NULL;
@@ -113,9 +113,13 @@ Java_com_tyxy_pchm00kit_MainActivity_nativeExploit(JNIEnv *env, jobject thiz, ji
     out_init(2);
     out_set_sink(java_sink);
     char rs[24];
-    snprintf(rs, sizeof(rs), "%d", (int)rounds);
-    char *argv[] = { "exploit", rs, NULL };
-    cmd_exploit(2, argv);
+    char ts[24];
+    char ds[24];
+    snprintf(rs, sizeof(rs), "%d", (int)sec);
+    snprintf(ts, sizeof(ts), "%d", (int)threads);
+    snprintf(ds, sizeof(ds), "%d", (int)dlen);
+    char *argv[] = { "exploit", rs, ts, ds, NULL };
+    cmd_exploit(4, argv);
     out_flush();
     out_set_sink(NULL);
     out_init(0);

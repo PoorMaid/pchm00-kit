@@ -18,5 +18,8 @@
     <string name="hint_rounds">轮数</string>
     <string name="hint_pump">泵</string>
     <string name="hint_conn">连接</string>
+    <string name="hint_sec">秒</string>
+    <string name="hint_workers">线程</string>
+    <string name="hint_dlen">数据长度</string>
     <string name="log_ready">就绪。点「开始利用测试」跑第二阶段，输出会实时滚出来。\n</string>
 </resources>
