@@ -370,13 +370,20 @@ int cmd_binder(int argc, char **argv) {
     memset(&bwr, 0, sizeof(bwr));
     bwr.write_size = 4;
     bwr.write_buffer = (uint64_t)(uintptr_t)wb;
-    bwr.read_size = (int64_t)msz;
-    bwr.read_buffer = (uint64_t)(uintptr_t)map;
+    bwr.read_size = 0;
+    bwr.read_buffer = 0;
     errno = 0;
     int r1 = ioctl(fd, BINDER_WRITE_READ_CODE, &bwr);
-    out_printf("BWR enter_looper ret=%d errno=%s write_consumed=%lld read_consumed=%lld\n",
-               r1, r1 < 0 ? strerror(errno) : "none",
-               (long long)bwr.write_consumed, (long long)bwr.read_consumed);
+    out_printf("BWR enter_looper(write-only) ret=%d errno=%s write_consumed=%lld\n",
+               r1, r1 < 0 ? strerror(errno) : "none", (long long)bwr.write_consumed);
+
+    memset(&bwr, 0, sizeof(bwr));
+    bwr.read_size = 65536;
+    bwr.read_buffer = (uint64_t)(uintptr_t)map;
+    errno = 0;
+    int r3 = ioctl(fd, BINDER_WRITE_READ_CODE, &bwr);
+    out_printf("BWR read-only ret=%d errno=%s read_consumed=%lld\n",
+               r3, r3 < 0 ? strerror(errno) : "none", (long long)bwr.read_consumed);
 
     wb[0] = BC_EXIT_LOOPER;
     memset(&bwr, 0, sizeof(bwr));
@@ -386,7 +393,8 @@ int cmd_binder(int argc, char **argv) {
     bwr.read_buffer = 0;
     errno = 0;
     int r2 = ioctl(fd, BINDER_WRITE_READ_CODE, &bwr);
-    out_printf("BWR exit_looper ret=%d errno=%s\n", r2, r2 < 0 ? strerror(errno) : "none");
+    out_printf("BWR exit_looper ret=%d errno=%s write_consumed=%lld\n",
+               r2, r2 < 0 ? strerror(errno) : "none", (long long)bwr.write_consumed);
 
     munmap(map, msz);
     close(fd);

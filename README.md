@@ -13,6 +13,7 @@
 | v0.1.2 | 版本号改为单调递增（ci/vcode.txt）；探测补 CapEff / kallsyms / /proc/net/unix / 设备 open 权限；触发补 errno 分类统计 |
 | v0.2.0 | 触发加入 connect 竞态线程（抽象 unix socket 反复 bind/listen/connect）；按轮采样 /proc/net/unix 计数；界面记忆"上次是否异常终止"；探测补 kgsl sysfs 面 |
 | v0.3.0 | 改为分面诊断台：①全量环境 ②/dev 节点扫描 ③路径访问矩阵 ④binder 面 ⑤kgsl 面 ⑥触发 ⑦一键全跑，一次采集全部证据 |
+| v0.5.0 | binder 写通道打通（write_consumed=4 证实 BC 命令被内核接受），enter/exit 改为纯写、另测纯读；利用测试升到第二阶段：真实监听端 + 3 线程 connect 风暴 + 512 个自引用 in-flight 环 + 同 CPU 对齐 + 峰值统计 |
 | v0.4.0 | 全新深色现代化界面 + 自适应图标；修正 binder 命令码（BC_ENTER_LOOPER=0x0000630c、BC_EXIT_LOOPER=0x0000630d，之前误用字面量 12/13 导致 EINVAL）；新增「开始利用测试」第一阶段（af_unix 自引用 in-flight + gc 竞争 + 堆喷） |
 | v0.3.1 | 加「复制全部」与「清空」；binder 面从"只能 open"推进到真发命令（BINDER_WRITE_READ + BC_ENTER_LOOPER / BC_EXIT_LOOPER + 128K mmap） |
 
