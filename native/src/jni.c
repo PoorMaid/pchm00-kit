@@ -103,6 +103,11 @@ Java_com_tyxy_pchm00kit_MainActivity_nativeBusy(JNIEnv *env, jobject thiz) {
     return out_busy();
 }
 
+JNIEXPORT void JNICALL
+Java_com_tyxy_pchm00kit_MainActivity_nativeForceReset(JNIEnv *env, jobject thiz) {
+    out_force_reset();
+}
+
 JNIEXPORT jstring JNICALL
 Java_com_tyxy_pchm00kit_MainActivity_nativeExploit(JNIEnv *env, jobject thiz, jint sec, jint threads, jint dlen, jobject cb) {
     if (g_cb) {

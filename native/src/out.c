@@ -1,4 +1,6 @@
 #include "kit.h"
+#include <pthread.h>
+#include <stdint.h>
 #include <signal.h>
 #include <sys/wait.h>
 
@@ -99,6 +101,39 @@ int out_child_alive(void) {
     return g_child > 0;
 }
 
+static long now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+static void *reaper_main(void *arg) {
+    pid_t p = (pid_t)(intptr_t)arg;
+    for (int i = 0; i < 240; i++) {
+        int st = 0;
+        pid_t w = waitpid(p, &st, WNOHANG);
+        if (w == p || (w < 0 && errno == ECHILD)) return NULL;
+        usleep(500000);
+    }
+    return NULL;
+}
+
+static void reap_detached(pid_t p) {
+    pthread_t t;
+    if (pthread_create(&t, NULL, reaper_main, (void *)(intptr_t)p) == 0) pthread_detach(t);
+}
+
+void out_force_reset(void) {
+    g_abort = 1;
+    pid_t p = g_child;
+    if (p > 0) {
+        kill(p, SIGKILL);
+        reap_detached(p);
+    }
+    g_child = 0;
+    g_busy = 0;
+}
+
 static void drain_fd(int fd) {
     char buf[1024];
     for (;;) {
@@ -145,11 +180,20 @@ int out_run_isolated(int (*fn)(int, char **), int argc, char **argv, const char 
     int status = 0;
     int reaped = 0;
     int killed = 0;
+    long abort_ms = 0;
     while (!reaped) {
         drain_fd(pfd[0]);
         if (g_abort && !killed) {
             kill(pid, SIGKILL);
             killed = 1;
+            abort_ms = now_ms();
+        }
+        if (killed && abort_ms && now_ms() - abort_ms > 8000) {
+            out_printf("!!! 子进程卡在内核里杀不掉，已放弃等待，界面解锁（它不会再卡住按钮）\n");
+            reap_detached(pid);
+            g_child = 0;
+            __sync_lock_release(&g_busy);
+            return 0;
         }
         pid_t w = waitpid(pid, &status, WNOHANG);
         if (w == pid) {

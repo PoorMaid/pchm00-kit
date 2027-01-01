@@ -368,12 +368,10 @@ struct kbwr {
     uint64_t read_buffer;
 };
 
-static long bt_send(int fd, unsigned int code, unsigned int flags, void *dptr, uint64_t dsize, void *optr, uint64_t osize, unsigned char *rout, unsigned long long *rgot) {
+static long bt_write(int fd, unsigned int code, unsigned int flags, void *dptr, uint64_t dsize, void *optr, uint64_t osize, int *err) {
     unsigned char wb[4 + 64];
-    unsigned char rb[256];
     struct kbwr b;
     memset(wb, 0, sizeof(wb));
-    memset(rb, 0, sizeof(rb));
     *(unsigned int *)wb = 0x40406300U;
     unsigned char *t = wb + 4;
     *(unsigned int *)(t + 0) = 0;
@@ -386,46 +384,98 @@ static long bt_send(int fd, unsigned int code, unsigned int flags, void *dptr, u
     uint64_t op = (uint64_t)(uintptr_t)optr;
     memcpy(t + 48, &dp, 8);
     memcpy(t + 56, &op, 8);
+    memset(&b, 0, sizeof(b));
     b.write_size = sizeof(wb);
-    b.write_consumed = 0;
     b.write_buffer = (uint64_t)(uintptr_t)wb;
-    b.read_size = sizeof(rb);
-    b.read_consumed = 0;
-    b.read_buffer = (uint64_t)(uintptr_t)rb;
+    b.read_size = 0;
+    b.read_buffer = 0;
+    int e = 0;
+    errno = 0;
+    long r = ioctl(fd, 0xc0306201UL, &b);
+    e = errno;
+    if (err) *err = e;
+    errno = e;
+    return r < 0 ? -1 : 0;
+}
+
+static volatile int bt_timeout = 0;
+static void bt_on_alarm(int s) { (void)s; bt_timeout = 1; }
+
+static long bt_recv(int fd, unsigned char *dst, unsigned long long cap, unsigned long long *got, int ms) {
+    struct kbwr b;
+    memset(&b, 0, sizeof(b));
+    b.read_size = cap;
+    b.read_buffer = (uint64_t)(uintptr_t)dst;
+    bt_timeout = 0;
+    signal(SIGALRM, bt_on_alarm);
+    alarm(ms > 0 ? (unsigned)((ms + 999) / 1000) : 0);
     errno = 0;
     long r = ioctl(fd, 0xc0306201UL, &b);
     int e = errno;
-    if (rgot) *rgot = (unsigned long long)b.read_consumed;
-    if (rout) memcpy(rout, rb, sizeof(rb));
+    alarm(0);
+    if (got) *got = (unsigned long long)b.read_consumed;
     errno = e;
+    if (r < 0) return -(long)e;
+    return (long)b.read_consumed;
+}
+
+static int bt_prep(int fd) {
+    void *m = mmap(NULL, 1 << 17, PROT_READ, MAP_PRIVATE, fd, 0);
+    unsigned int looper = 0x0000630cU;
+    struct kbwr b;
+    memset(&b, 0, sizeof(b));
+    b.write_size = 4;
+    b.write_buffer = (uint64_t)(uintptr_t)&looper;
+    b.read_size = 0;
+    b.read_buffer = 0;
+    errno = 0;
+    int r = ioctl(fd, 0xc0306201UL, &b) < 0 ? -1 : 0;
+    rep("  looper=%s mmap=%s\n", r ? "失败" : "成功", m == MAP_FAILED ? "失败" : "成功");
     return r;
 }
 
 static void bt_words(const char *tag, long r, int e, unsigned char *rb, unsigned long long n) {
-    char seq[220];
+    char seq[260];
     size_t off = 0;
     seq[0] = 0;
     unsigned long long cnt = n / 4;
-    if (cnt > 8) cnt = 8;
+    if (cnt > 10) cnt = 10;
     for (unsigned long long i = 0; i < cnt; i++) {
         int k = snprintf(seq + off, sizeof(seq) - off, "%s0x%08x", i ? " " : "", *(unsigned int *)(rb + i * 4));
         if (k <= 0) break;
         off += (size_t)k;
-        if (off >= sizeof(seq) - 16) break;
+        if (off >= sizeof(seq) - 20) break;
     }
     rep("    %-28s ret=%ld errno=%d read=%llu [%s]\n", tag, r, e, n, seq);
 }
 
-static int bt_reply_handle(unsigned char *rb, unsigned long long n) {
+static int bt_handle_in(unsigned char *rb, unsigned long long n) {
     for (unsigned long long i = 0; i + 8 <= n; i += 4) {
-        if (*(unsigned int *)(rb + i) == 0x40407203U) return (int)*(unsigned int *)(rb + i + 4);
+        if ((*(unsigned int *)(rb + i) & 0xffffU) == 0x7203U) {
+            unsigned int v = *(unsigned int *)(rb + i + 4);
+            if (v < 0x10000U) return (int)v;
+        }
     }
     return -1;
 }
 
+static long bt_call(int fd, const char *tag, unsigned int code, unsigned int flags, void *d, uint64_t dsize, void *o, uint64_t osize, int wait_ms) {
+    unsigned char rb[8192];
+    unsigned long long got = 0;
+    int e = 0;
+    memset(rb, 0, sizeof(rb));
+    if (bt_write(fd, code, flags, d, dsize, o, osize, &e) < 0) {
+        rep("    %-28s 写失败 errno=%d\n", tag, e);
+        return -1;
+    }
+    long rd = bt_recv(fd, rb, sizeof(rb), &got, wait_ms);
+    bt_words(tag, rd, errno, rb, got);
+    return rd;
+}
+
 static int bt_get_service(int fd, const char *name, const char *tag) {
     unsigned char d[64];
-    unsigned char rb[256];
+    unsigned char rb[8192];
     unsigned long long got = 0;
     memset(rb, 0, sizeof(rb));
     memset(d, 0, sizeof(d));
@@ -434,11 +484,13 @@ static int bt_get_service(int fd, const char *name, const char *tag) {
     *(int *)d = len;
     for (int i = 0; i < len; i++) d[4 + i * 2] = (unsigned char)name[i];
     uint64_t dsize = (uint64_t)(4 + (len + 1) * 2);
-    errno = 0;
-    long r = bt_send(fd, 1, 0, d, dsize, NULL, 0, rb, &got);
-    int e = errno;
-    bt_words(tag, r, e, rb, got);
-    int h = bt_reply_handle(rb, got);
+    if (bt_write(fd, 1, 0, d, dsize, NULL, 0, NULL) < 0) {
+        rep("    %-28s 写失败 errno=%d\n", tag, errno);
+        return -1;
+    }
+    long rd = bt_recv(fd, rb, sizeof(rb), &got, 2500);
+    bt_words(tag, rd, errno, rb, got);
+    int h = bt_handle_in(rb, got);
     if (h >= 0) rep("        → 拿到服务句柄 handle=%d\n", h);
     return h;
 }
@@ -451,20 +503,13 @@ static void task_binder_tx(void) {
     }
     int proto = 8;
     ioctl(fd, 0xc0046209UL, &proto);
+    bt_prep(fd);
     unsigned char d[256];
     unsigned char o[16];
-    unsigned char rb[256];
-    unsigned long long got = 0;
-    long r;
-    int e;
-
     memset(d, 0, sizeof(d));
     memset(o, 0, sizeof(o));
-    memset(rb, 0, sizeof(rb));
-    errno = 0;
-    r = bt_send(fd, 0, 0, d, 0, o, 0, rb, &got);
-    e = errno;
-    bt_words("基线 空事务 code=0", r, e, rb, got);
+
+    bt_call(fd, "基线 空事务 code=0", 0, 0, d, 0, o, 0, 2500);
 
     memset(o, 0, 8);
     *(unsigned int *)o = 0;
@@ -479,56 +524,34 @@ static void task_binder_tx(void) {
     rep("  · 敌对组 · 六种畸形载荷（每发都要看 reply 词序是否分化）\n");
 
     memset(d, 0, 24);
-    errno = 0;
-    r = bt_send(fd, 0x7fffffffU, 0x7f, d, 24, o, 8, rb, &got);
-    e = errno;
-    bt_words("大code 平对象", r, e, rb, got);
+    bt_call(fd, "大code 平对象", 0x7fffffffU, 0x7f, d, 24, o, 8, 600);
 
     memset(d, 0, 24);
     *(unsigned int *)d = 6;
     *(unsigned int *)(d + 4) = 0x7f;
     *(unsigned long *)(d + 8) = 0x7fffffffUL;
-    errno = 0;
-    r = bt_send(fd, 1, 0x7f, d, 24, o, 8, rb, &got);
-    e = errno;
-    bt_words("FDA 伪 fd 数 0x7fffffff", r, e, rb, got);
+    bt_call(fd, "FDA 伪 fd 数 0x7fffffff", 1, 0x7f, d, 24, o, 8, 600);
 
     memset(d, 0, 24);
     *(unsigned int *)d = 7;
     *(unsigned int *)(d + 4) = 0x7f;
     *(unsigned long *)(d + 8) = 0xdeadbeef000UL;
-    errno = 0;
-    r = bt_send(fd, 1, 0x7f, d, 24, o, 8, rb, &got);
-    e = errno;
-    bt_words("POINTER 内核区指针", r, e, rb, got);
+    bt_call(fd, "POINTER 内核区指针", 1, 0x7f, d, 24, o, 8, 600);
 
     memset(o, 0, 8);
     *(unsigned int *)o = 0xffffffffU;
     *(unsigned int *)(o + 4) = 0xffffffffU;
-    errno = 0;
-    r = bt_send(fd, 1, 0x7f, d, 24, o, 8, rb, &got);
-    e = errno;
-    bt_words("offset 0xffffffff", r, e, rb, got);
+    bt_call(fd, "offset 0xffffffff", 1, 0x7f, d, 24, o, 8, 600);
 
-    errno = 0;
-    r = bt_send(fd, 1, 0x7f, d, 0, o, 8, rb, &got);
-    e = errno;
-    bt_words("零长载荷带偏移", r, e, rb, got);
-
-    errno = 0;
-    r = bt_send(fd, 1, 0x7f, NULL, 1048576ULL, NULL, 0, rb, &got);
-    e = errno;
-    bt_words("1MB 载荷空指针", r, e, rb, got);
+    bt_call(fd, "零长载荷带偏移", 1, 0x7f, d, 0, o, 8, 600);
+    bt_call(fd, "1MB 载荷空指针", 1, 0x7f, NULL, 1048576ULL, NULL, 0, 600);
 
     rep("  · 控制组 · 合法对象引用（真 fd 数组，看翻译成功与失败是否可分辨）\n");
     memset(d, 0, 24);
     *(unsigned int *)d = 5;
     *(unsigned int *)(d + 4) = 0x7f;
     *(unsigned long *)(d + 8) = 0;
-    errno = 0;
-    r = bt_send(fd, 1, 0x7f, d, 24, o, 8, rb, &got);
-    e = errno;
-    bt_words("FD 类型 fd=0 真句柄", r, e, rb, got);
+    bt_call(fd, "FD 类型 fd=0 真句柄", 1, 0x7f, d, 24, o, 8, 600);
 
     struct timespec t0;
     struct timespec t1;
@@ -541,16 +564,21 @@ static void task_binder_tx(void) {
     *(unsigned int *)d = 6;
     *(unsigned int *)(d + 4) = 0x7f;
     *(unsigned long *)(d + 8) = 0x7fffffffUL;
+    unsigned char srb[8192];
+    unsigned long long tick = 0;
     while (!g_stop) {
-        errno = 0;
-        r = bt_send(fd, 1, 0x7f, d, 24, o, 8, NULL, NULL);
-        sent++;
-        if (r < 0) {
+        int e = 0;
+        if (bt_write(fd, 1, 0x7f, d, 24, o, 8, &e) < 0) {
             bad++;
-            if (last != errno) {
+            if (last != e) {
                 chg++;
-                last = errno;
+                last = e;
             }
+        }
+        sent++;
+        if (++tick >= 64) {
+            tick = 0;
+            bt_recv(fd, srb, sizeof(srb), NULL, 0);
         }
         clock_gettime(CLOCK_MONOTONIC, &t1);
         if (t1.tv_sec - t0.tv_sec >= 3) break;

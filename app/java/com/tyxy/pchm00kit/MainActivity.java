@@ -53,6 +53,8 @@ public class MainActivity extends Activity {
 
     private native int nativeBusy();
 
+    private native void nativeForceReset();
+
     private TextView logView;
     private TextView envView;
     private TextView statusView;
@@ -223,7 +225,7 @@ public class MainActivity extends Activity {
 
     private boolean enter(String status) {
         if (busy) {
-            toast("当前任务还在跑，不是上一版残留，点停止可中断");
+            toast("当前任务还在跑，点「停止」强制中断后再试");
             return false;
         }
         busy = true;
@@ -262,12 +264,17 @@ public class MainActivity extends Activity {
 
     private void stopAll() {
         nativeStop();
+        waitNativeIdle(1500);
+        if (nativeBusy() != 0) {
+            nativeForceReset();
+            waitNativeIdle(400);
+        }
         busy = false;
         ui.removeCallbacks(ticker);
         stopped = true;
         prefs.edit().putBoolean("running", false).apply();
         setButtons(true);
-        statusView.setText("状态：已停止，原生子进程已被回收");
+        statusView.setText(nativeBusy() != 0 ? "状态：已强制复位，可以继续点按钮" : "状态：已停止，原生子进程已被回收");
         append("\n--- 已按停止，子进程已杀 ---\n");
         toast("已中断");
     }
