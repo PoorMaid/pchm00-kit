@@ -5,11 +5,11 @@
 
 ## 下载（每个版本都单独发一个 Release，APK 在资产里）
 
-最新版：**v1.9.0**
+最新版：**v2.0.0**
 
-- Release 页面：https://github.com/PoorMaid/pchm00-kit/releases/tag/v1.9.0
-- 直接下 APK：https://github.com/PoorMaid/pchm00-kit/releases/download/v1.9.0/pchm00-kit-1.9.0-arm64-v8a.apk
-- 直接下 zip：https://github.com/PoorMaid/pchm00-kit/releases/download/v1.9.0/pchm00-kit-1.9.0-arm64-v8a.zip
+- Release 页面：https://github.com/PoorMaid/pchm00-kit/releases/tag/v2.0.0
+- 直接下 APK：https://github.com/PoorMaid/pchm00-kit/releases/download/v2.0.0/pchm00-kit-2.0.0-arm64-v8a.apk
+- 直接下 zip：https://github.com/PoorMaid/pchm00-kit/releases/download/v2.0.0/pchm00-kit-2.0.0-arm64-v8a.zip
 - 全部版本：https://github.com/PoorMaid/pchm00-kit/releases
 
 ## 版本表
@@ -37,6 +37,7 @@
 | v1.7.0 | 修死锁：停止按钮真正杀掉原生子进程并释放忙锁；忙锁错误释放他锁的 bug 修掉；Java 侧状态与按钮联动；提示文案改为“当前任务还在跑”；取消启动自动全跑，改为一键全跑；构建时自动写入版本名与 versionCode |
 | v1.8.0 | 修诊断静默：方向 7/8/9 在隔离子进程里走 rep 写空管道，全部无输出；rep 改为无管道时回落 out_printf；kgsl 盲扫改单轮 192 组并逐条打印 HIT/EINVAL/EPERM/EFAULT 与总计 |
 | v1.9.0 | 修输出截断（长输出被 2048 字节上限吃掉，导致方向 9 整段与标题丢失、尾部串码）；加 kgsl 每条命令按 4..256 字节扫尺寸，逐段打印 ENOTTY/EINVAL/OK 变点，直接给出真实结构体大小 |
+| v2.0.0 | 修链间停止标志串味：每条链结束后 g_stop 保持 1，导致 T9~T13 全部空转（perf/binder 开合/ashmem 宽尺寸/泄漏面/节点扫描在十三条链里从未真正跑过）；每条链前强制清零；新增方向 7c 按 AOSP 结构体真调用 kgsl（建/切/销上下文、waittimestamp、issueibcmds） |
 
 ## 结构
 

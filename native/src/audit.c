@@ -355,6 +355,7 @@ static void audit_limits(void) {
 
 static void task_kgsl_scan(int sec);
 static void task_kgsl_sizes(int sec);
+static void task_kgsl_call(void);
 static void task_leak_surface(int sec);
 static void task_dev_probe(int sec);
 static void task_sys_write(int sec);
@@ -378,6 +379,8 @@ static int audit_body(int argc, char **argv) {
     task_kgsl_scan(12);
     out_printf("--- 方向 7b/10 · kgsl 每条命令按 4..256 字节扫尺寸，找真结构体大小 ---\n");
     task_kgsl_sizes(0);
+    out_printf("--- 方向 7c/10 · kgsl 真结构体调用（建上下文/切上下文/等时间戳/提交命令缓冲）---\n");
+    task_kgsl_call();
     out_printf("--- 方向 8/10 · 内核地址泄漏面逐条读 ---\n");
     task_leak_surface(1);
     out_printf("--- 方向 9/10 · 设备节点读写面全扫 ---\n");
@@ -776,6 +779,63 @@ static void task_kgsl_sizes(int sec) {
     close(fd);
 }
 
+static void task_kgsl_call(void) {
+    int fd = open("/dev/kgsl-3d0", O_RDWR);
+    if (fd < 0) { rep("    kgsl open errno=%d\n", errno); return; }
+    unsigned char b[256];
+    unsigned int id = 0;
+
+    memset(b, 0, sizeof(b));
+    errno = 0;
+    long r = ioctl(fd, 0xC0080913UL, b);
+    rep("    drawctxt_create dir=3 size=8 ret=%ld errno=%d id=%u\n", r, errno, *(unsigned int *)(b + 4));
+    if (r == 0) id = *(unsigned int *)(b + 4);
+
+    if (id == 0) {
+        memset(b, 0, sizeof(b));
+        errno = 0;
+        r = ioctl(fd, 0xC0040913UL, b);
+        rep("    drawctxt_create dir=3 size=4 ret=%ld errno=%d id=%u\n", r, errno, *(unsigned int *)b);
+        if (r == 0) id = *(unsigned int *)b;
+    }
+
+    memset(b, 0, sizeof(b));
+    errno = 0;
+    r = ioctl(fd, 0x40180917UL, b);
+    rep("    drawctxt_switch size=24 ret=%ld errno=%d\n", r, errno);
+
+    memset(b, 0, sizeof(b));
+    *(unsigned int *)b = id;
+    errno = 0;
+    r = ioctl(fd, 0xC00C0907UL, b);
+    rep("    waittimestamp_ctxtid size=12 ret=%ld errno=%d\n", r, errno);
+
+    if (id != 0) {
+        memset(b, 0, sizeof(b));
+        *(unsigned int *)(b + 0) = id;
+        *(unsigned int *)(b + 4) = 0;
+        *(unsigned int *)(b + 8) = 0x1000;
+        *(unsigned int *)(b + 12) = 0;
+        *(unsigned int *)(b + 16) = 0;
+        errno = 0;
+        r = ioctl(fd, 0xC0140910UL, b);
+        rep("    issueibcmds id=%u size=20 ret=%ld errno=%d\n", id, r, errno);
+
+        memset(b, 0, sizeof(b));
+        *(unsigned int *)b = id;
+        errno = 0;
+        r = ioctl(fd, 0x40040914UL, b);
+        rep("    drawctxt_destroy id=%u (dir=1 size=4) ret=%ld errno=%d\n", id, r, errno);
+    }
+
+    memset(b, 0, sizeof(b));
+    errno = 0;
+    r = ioctl(fd, 0x40180916UL, b);
+    rep("    cmd0x16 dir=1 size=24 ret=%ld errno=%d\n", r, errno);
+
+    close(fd);
+}
+
 static void task_perf(int sec) {
     unsigned char attr[128];
     long ok = 0, fail = 0;
@@ -993,42 +1053,56 @@ int cmd_try(int argc, char **argv) {
         close(pfd[0]);
         g_pipe = pfd[1];
         signal(SIGPIPE, SIG_IGN);
+        g_stop = 0;
         rep("T1 start af_unix storm sec=%d\n", per);
         task_unix_storm(per);
         rep("T1 done\n");
+        g_stop = 0;
         rep("T2 start peek alive sec=%d\n", per);
         task_peek_alive(per);
         rep("T2 done\n");
+        g_stop = 0;
         rep("T3 start peek stale sec=%d\n", per);
         task_peek_stale(per);
         rep("T3 done\n");
+        g_stop = 0;
         rep("T4 start connect close sec=%d\n", per);
         task_connect_close(per);
         rep("T4 done\n");
+        g_stop = 0;
         rep("T5 start binder storm sec=%d\n", per);
         task_binder_storm(per);
         rep("T5 done\n");
+        g_stop = 0;
         rep("T6 start ashmem edge sec=%d\n", per);
         task_ashmem_edge(per);
         rep("T6 done\n");
+        g_stop = 0;
         rep("T7 start kgsl props sec=%d\n", per);
         task_kgsl_props(per);
         rep("T7 done\n");
+        g_stop = 0;
         rep("T8 start kgsl scan sec=%d\n", per);
         task_kgsl_scan(per);
+        task_kgsl_call();
         rep("T8 done\n");
+        g_stop = 0;
         rep("T9 start perf sec=%d\n", per);
         task_perf(per);
         rep("T9 done\n");
+        g_stop = 0;
         rep("T10 start binder open sec=%d\n", per);
         task_binder_open(per);
         rep("T10 done\n");
+        g_stop = 0;
         rep("T11 start ashmem wide sec=%d\n", per);
         task_ashmem_wide(per);
         rep("T11 done\n");
+        g_stop = 0;
         rep("T12 start leak surface\n");
         task_leak_surface(per);
         rep("T12 done\n");
+        g_stop = 0;
         rep("T13 start devs and sysctl\n");
         task_dev_probe(per);
         task_sys_write(per);
