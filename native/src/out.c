@@ -35,18 +35,32 @@ static int out_append(const char *s, size_t n) {
 
 void out_printf(const char *fmt, ...) {
     char tmp[2048];
+    char *big = NULL;
+    char *out = tmp;
+    size_t cap = sizeof(tmp);
     va_list ap;
     va_start(ap, fmt);
+    va_list ap2;
+    va_copy(ap2, ap);
     int n = vsnprintf(tmp, sizeof(tmp), fmt, ap);
     va_end(ap);
-    if (n <= 0) return;
-    if ((size_t)n >= sizeof(tmp)) n = (int)sizeof(tmp) - 1;
+    if (n <= 0) { va_end(ap2); return; }
+    if ((size_t)n >= cap) {
+        big = malloc((size_t)n + 1);
+        if (!big) { va_end(ap2); return; }
+        vsnprintf(big, (size_t)n + 1, fmt, ap2);
+        out = big;
+        cap = (size_t)n + 1;
+    }
+    va_end(ap2);
     if (g_stdout == 1) {
-        fwrite(tmp, 1, (size_t)n, stdout);
+        fwrite(out, 1, (size_t)n, stdout);
         fflush(stdout);
+        if (big) free(big);
         return;
     }
-    out_append(tmp, (size_t)n);
+    out_append(out, (size_t)n);
+    if (big) free(big);
     if (g_stdout == 2 && g_sink && strchr(g_buf, '\n')) {
         g_sink(g_buf, g_len);
         g_len = 0;
@@ -86,7 +100,7 @@ int out_child_alive(void) {
 }
 
 static void drain_fd(int fd) {
-    char buf[4096];
+    char buf[1024];
     for (;;) {
         ssize_t n = read(fd, buf, sizeof(buf) - 1);
         if (n <= 0) return;

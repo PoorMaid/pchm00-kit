@@ -354,6 +354,7 @@ static void audit_limits(void) {
 }
 
 static void task_kgsl_scan(int sec);
+static void task_kgsl_sizes(int sec);
 static void task_leak_surface(int sec);
 static void task_dev_probe(int sec);
 static void task_sys_write(int sec);
@@ -375,6 +376,8 @@ static int audit_body(int argc, char **argv) {
     audit_limits();
     out_printf("--- 方向 7/10 · kgsl 全部 ioctl 编号盲扫（192 组，跑 12 秒，只报非 ENOTTY 的）---\n");
     task_kgsl_scan(12);
+    out_printf("--- 方向 7b/10 · kgsl 每条命令按 4..256 字节扫尺寸，找真结构体大小 ---\n");
+    task_kgsl_sizes(0);
     out_printf("--- 方向 8/10 · 内核地址泄漏面逐条读 ---\n");
     task_leak_surface(1);
     out_printf("--- 方向 9/10 · 设备节点读写面全扫 ---\n");
@@ -738,6 +741,38 @@ static void task_kgsl_scan(int sec) {
         nonenotty, enotty, einval, eperm, efault, other);
     if (enotty == 192) rep("    kgsl_scan 全 ENOTTY，说明编号族不是 0x09\\0...，下一版换 family 字节再扫\n");
     free(buf);
+    close(fd);
+}
+
+static void task_kgsl_sizes(int sec) {
+    int fd = open("/dev/kgsl-3d0", O_RDWR);
+    if (fd < 0) { rep("    kgsl open errno=%d\n", errno); return; }
+    unsigned char buf[512];
+    unsigned int nrs[24] = {1,2,3,4,5,6,7,8,9,0x0a,0x0b,0x0c,0x0d,0x0e,0x0f,0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18};
+    unsigned int dirs[3] = {1u,2u,3u};
+    int rows = 0, real = 0;
+    for (int i = 0; i < 24; i++) {
+        for (int d = 0; d < 3; d++) {
+            int last = -1;
+            for (unsigned int sz = 4; sz <= 256; sz += 4) {
+                unsigned long cmd = ((unsigned long)dirs[d] << 30) | ((unsigned long)sz << 16) | (0x09UL << 8) | nrs[i];
+                memset(buf, 0, sizeof(buf));
+                if (nrs[i] == 2) *(uint32_t *)buf = 6;
+                errno = 0;
+                long r = ioctl(fd, cmd, buf);
+                int e = (r == 0) ? 0 : errno;
+                if (e != last) {
+                    rep("    nr=0x%02x dir=%u size=%u -> %s(%d)\n", nrs[i], dirs[d], sz,
+                        e == 0 ? "OK" : (e == 25 ? "ENOTTY" : (e == 22 ? "EINVAL" : (e == 14 ? "EFAULT" : (e == 12 ? "ENOMEM" : (e == 95 ? "EOPNOTSUPP" : (e == 1 ? "EPERM" : "OTHER")))))), e);
+                    rows++;
+                    if (e != 22 && e != 25) real++;
+                    last = e;
+                }
+            }
+        }
+    }
+    rep("    kgsl_sizes 变点行数=%d 非ENOTTY非EINVAL=%d（这些就是真编号与真尺寸）\n", rows, real);
+    (void)sec;
     close(fd);
 }
 
