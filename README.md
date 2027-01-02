@@ -60,3 +60,7 @@ ci/build.sh              CI 与本地共用构建脚本
 
 CI 由 GitHub Actions 完成，打 tag 即构建并发 Release（zip + apk 两个资产）。
 本地构建需要 Android SDK build-tools、platform、NDK 与 JDK 11+。
+
+## 研究报告
+
+- [PCHM00 临时 Root 攻关研究报告](研究报告.md)：完整记录已封死路线、AVB 结论、实验台建设、探针判据四代演进、竞态时间线与后续规划。
